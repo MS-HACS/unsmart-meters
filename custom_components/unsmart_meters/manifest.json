@@ -1,6 +1,9 @@
 {
   "domain": "unsmart_meters",
   "name": "Unsmart Meters",
+  "after_dependencies": [
+    "energy"
+  ],
   "codeowners": [],
   "config_flow": true,
   "dependencies": [
@@ -12,8 +15,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/MS-HACS/unsmart-meters/issues",
   "requirements": [],
-  "version": "0.6.1",
-  "after_dependencies": [
-    "energy"
-  ]
+  "version": "0.6.2"
 }

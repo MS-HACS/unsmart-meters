@@ -4,7 +4,7 @@
 
 Funktional orientiert sich die Integration an der Android-App ECAS; eine vorhandene ECAS-Datenbank lässt sich vollständig übernehmen.
 
-> Status: 0.6.1, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
+> Status: 0.6.2, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
 
 ---
 
