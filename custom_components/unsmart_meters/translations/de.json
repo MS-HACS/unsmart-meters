@@ -1,0 +1,365 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Unsmart Meters",
+        "menu_options": {
+          "physical": "Physischer Zähler (manuell ablesen)",
+          "virtual": "Virtueller Zähler (Formel)",
+          "ecas": "Aus ECAS-Datenbank importieren"
+        }
+      },
+      "physical": {
+        "title": "Physischer Zähler",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Einheit (leer = Standard)",
+          "meter_number": "Zählernummer",
+          "location": "Standort / Bereich",
+          "parent": "Übergeordneter Zähler",
+          "decimals": "Nachkommastellen",
+          "allow_decrease": "Sinkende Stände erlauben",
+          "initial_reading": "Anfangsstand (optional)"
+        },
+        "data_description": {
+          "name": "Anzeigename des Zählers.",
+          "medium": "Bestimmt Standard-Einheit und Kategorie im Energie-Dashboard.",
+          "unit": "Leer lassen für den Standard des Mediums (m³ bzw. kWh).",
+          "meter_number": "Nummer auf dem Typenschild; wird als Seriennummer am Gerät angezeigt.",
+          "location": "Wird beim ersten Anlegen als Bereich vorgeschlagen.",
+          "parent": "Hauptzähler, dem dieser Zähler untergeordnet ist (z. B. Gartenzähler unter Wasser Haupt). Wird in der Geräteansicht als „verbunden über“ angezeigt.",
+          "decimals": "Anzeigegenauigkeit.",
+          "allow_decrease": "Nur für Zähler, deren Stand legitim sinken kann (z. B. Öltank-Füllstand).",
+          "initial_reading": "Wird als erste Ablesung gespeichert."
+        }
+      },
+      "virtual": {
+        "title": "Virtueller Zähler",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Einheit (leer = Standard)",
+          "parent": "Übergeordneter Zähler",
+          "decimals": "Nachkommastellen",
+          "variables": "Variablen (je Zeile: name=sensor.entity)",
+          "formula": "Formel, z. B. haupt - garten"
+        },
+        "data_description": {
+          "name": "Anzeigename des Zählers.",
+          "medium": "Bestimmt Standard-Einheit und Kategorie im Energie-Dashboard.",
+          "unit": "Leer lassen für den Standard des Mediums (m³ bzw. kWh).",
+          "parent": "Hauptzähler, dem dieser Zähler untergeordnet ist (z. B. Gartenzähler unter Wasser Haupt). Wird in der Geräteansicht als „verbunden über“ angezeigt.",
+          "decimals": "Anzeigegenauigkeit.",
+          "variables": "Je Zeile name=entity_id. Erlaubt sind Unsmart-Meters-Zähler und beliebige andere numerische Sensoren.",
+          "formula": "Rechnet mit den Variablen, z. B. haupt - garten. Erlaubt: + - * / ** %, Klammern, min, max, abs, round."
+        },
+        "description": "Ein virtueller Zähler wird per Formel aus anderen Zählern berechnet.\n\n**Verfügbare Zähler** (Zeile kopieren und ins Feld Variablen einfügen):\n{meters}"
+      },
+      "ecas": {
+        "title": "ECAS-Import",
+        "description": "ECAS-Datenbank (.db) hochladen – oder alternativ den Pfad einer Datei im Konfigurationsverzeichnis angeben. Vor dem Import wird ein Probelauf angezeigt. {error}",
+        "data": {
+          "file": "ECAS-Datenbank",
+          "path": "oder Pfad im Konfigurationsverzeichnis"
+        },
+        "data_description": {
+          "file": "Export aus der ECAS-App, z. B. 2025-12-10-ecas-export.db",
+          "path": "z. B. ecas-export.db"
+        }
+      },
+      "ecas_confirm": {
+        "title": "Probelauf",
+        "description": "Folgende Zähler werden angelegt. Mit „Absenden“ importieren.\n\n{report}"
+      }
+    },
+    "error": {
+      "invalid_formula": "Formel oder Variablen fehlerhaft",
+      "unknown_variable": "Formel nutzt eine nicht definierte Variable",
+      "ecas_failed": "Datei konnte nicht gelesen werden",
+      "ecas_no_file": "Bitte eine Datei hochladen oder einen Pfad angeben"
+    },
+    "abort": {
+      "ecas_imported": "{created} Zähler importiert. Übersprungen (bereits vorhanden): {skipped}"
+    }
+  },
+  "options": {
+    "step": {
+      "physical": {
+        "title": "Physischer Zähler bearbeiten",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Einheit (leer = Standard)",
+          "meter_number": "Zählernummer",
+          "location": "Standort / Bereich",
+          "parent": "Übergeordneter Zähler",
+          "decimals": "Nachkommastellen",
+          "allow_decrease": "Sinkende Stände erlauben"
+        },
+        "data_description": {
+          "name": "Anzeigename des Zählers.",
+          "medium": "Bestimmt Standard-Einheit und Kategorie im Energie-Dashboard.",
+          "unit": "Leer lassen für den Standard des Mediums (m³ bzw. kWh).",
+          "meter_number": "Nummer auf dem Typenschild; wird als Seriennummer am Gerät angezeigt.",
+          "location": "Wird beim ersten Anlegen als Bereich vorgeschlagen.",
+          "parent": "Hauptzähler, dem dieser Zähler untergeordnet ist (z. B. Gartenzähler unter Wasser Haupt). Wird in der Geräteansicht als „verbunden über“ angezeigt.",
+          "decimals": "Anzeigegenauigkeit.",
+          "allow_decrease": "Nur für Zähler, deren Stand legitim sinken kann (z. B. Öltank-Füllstand)."
+        }
+      },
+      "virtual": {
+        "title": "Virtueller Zähler bearbeiten",
+        "description": "Ein virtueller Zähler wird per Formel aus anderen Zählern berechnet.\n\n**Verfügbare Zähler** (Zeile kopieren und ins Feld Variablen einfügen):\n{meters}",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Einheit (leer = Standard)",
+          "parent": "Übergeordneter Zähler",
+          "decimals": "Nachkommastellen",
+          "variables": "Variablen (je Zeile: name=sensor.entity)",
+          "formula": "Formel, z. B. haupt - garten"
+        },
+        "data_description": {
+          "name": "Anzeigename des Zählers.",
+          "medium": "Bestimmt Standard-Einheit und Kategorie im Energie-Dashboard.",
+          "unit": "Leer lassen für den Standard des Mediums (m³ bzw. kWh).",
+          "parent": "Hauptzähler, dem dieser Zähler untergeordnet ist (z. B. Gartenzähler unter Wasser Haupt). Wird in der Geräteansicht als „verbunden über“ angezeigt.",
+          "decimals": "Anzeigegenauigkeit.",
+          "variables": "Je Zeile name=entity_id. Erlaubt sind Unsmart-Meters-Zähler und beliebige andere numerische Sensoren.",
+          "formula": "Rechnet mit den Variablen, z. B. haupt - garten. Erlaubt: + - * / ** %, Klammern, min, max, abs, round."
+        }
+      },
+      "init": {
+        "title": "Zähler",
+        "menu_options": {
+          "physical": "Zähler bearbeiten (Name, Hierarchie, …)",
+          "replace": "Zählerwechsel erfassen",
+          "merge": "Mit Smart Meter zusammenführen"
+        }
+      },
+      "replace": {
+        "title": "Zählerwechsel",
+        "description": "Letzte Ablesung: {last}.\n\nDer Wechsel darf auch in der Vergangenheit liegen. Alle Ablesungen nach dem Wechselzeitpunkt werden dann dem neuen Zähler zugeordnet. Der Gesamtstand läuft ohne Sprung weiter. {error}",
+        "data": {
+          "timestamp": "Zeitpunkt des Wechsels",
+          "old_final_reading": "Endstand alter Zähler",
+          "new_initial_reading": "Anfangsstand neuer Zähler",
+          "new_meter_number": "Zählernummer neuer Zähler",
+          "note": "Notiz"
+        },
+        "data_description": {
+          "old_final_reading": "Steht auf dem ausgebauten Zähler bzw. im Wechselprotokoll.",
+          "new_initial_reading": "Meist 0 oder ein kleiner Wert vom Werk."
+        }
+      },
+      "merge": {
+        "title": "Mit Smart Meter zusammenführen",
+        "description": "Die manuellen Ablesungen werden als Verlauf des Smart Meters nachgetragen – für die Zeit, bevor dieser gemessen hat. Vorhandene Smart-Meter-Werte bleiben unverändert. Bitte vorher ein Backup erstellen. {error}",
+        "data": {
+          "smart_entity_id": "Smart-Meter-Sensor",
+          "rewire_virtual": "Virtuelle Zähler umstellen",
+          "update_energy": "Energie-Dashboard umstellen",
+          "disable": "Manuellen Zähler danach deaktivieren"
+        },
+        "data_description": {
+          "smart_entity_id": "Zählerstand-Sensor des Smart Meters (state_class total/total_increasing).",
+          "rewire_virtual": "Virtuelle Zähler rechnen künftig mit dem Smart Meter; die Formel wird so angepasst, dass die Werte gleich bleiben.",
+          "update_energy": "Ersetzt im Energie-Dashboard die Statistik des manuellen Zählers durch die des Smart Meters.",
+          "disable": "Ablesungen bleiben gespeichert; der Zähler lässt sich jederzeit wieder aktivieren."
+        }
+      },
+      "merge_confirm": {
+        "title": "Vorschau",
+        "description": "{report}\n\nMit „Absenden“ ausführen."
+      }
+    },
+    "error": {
+      "invalid_formula": "Formel oder Variablen fehlerhaft",
+      "unknown_variable": "Formel nutzt eine nicht definierte Variable",
+      "replace_failed": "Zählerwechsel nicht möglich – siehe Hinweis oben",
+      "invalid_datetime": "Ungültiger Zeitpunkt",
+      "future_datetime": "Der Zeitpunkt liegt in der Zukunft",
+      "merge_failed": "Zusammenführen nicht möglich – siehe Hinweis oben"
+    },
+    "abort": {
+      "merged": "Zusammengeführt mit {smart}. Der Verlauf ist im Energie-Dashboard und unter Verlauf/Statistik sichtbar."
+    }
+  },
+  "selector": {
+    "medium": {
+      "options": {
+        "water": "Wasser",
+        "gas": "Gas",
+        "electricity": "Strom",
+        "heat": "Wärme",
+        "oil": "Heizöl",
+        "other": "Sonstiges"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "reading": {
+        "name": "Zählerstand"
+      },
+      "virtual": {
+        "name": "Zählerstand"
+      },
+      "last_reading_time": {
+        "name": "Letzte Ablesung"
+      },
+      "last_consumption": {
+        "name": "Verbrauch seit vorheriger Ablesung"
+      },
+      "daily_average_total": {
+        "name": "Tagesdurchschnitt gesamt"
+      },
+      "daily_average_30": {
+        "name": "Tagesdurchschnitt 30 Tage"
+      },
+      "daily_average_365": {
+        "name": "Tagesdurchschnitt 365 Tage"
+      }
+    },
+    "number": {
+      "new_reading": {
+        "name": "Neue Ablesung"
+      }
+    }
+  },
+  "services": {
+    "record_reading": {
+      "name": "Ablesung erfassen",
+      "description": "Erfasst einen Zählerstand, optional rückdatiert.",
+      "fields": {
+        "entity_id": {
+          "name": "Zähler",
+          "description": "Zählerstand-Sensor(en)"
+        },
+        "value": {
+          "name": "Stand",
+          "description": "Abgelesener Wert"
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Leer = jetzt"
+        },
+        "note": {
+          "name": "Notiz",
+          "description": ""
+        }
+      }
+    },
+    "delete_reading": {
+      "name": "Ablesung löschen",
+      "description": "Löscht die Ablesung mit dem angegebenen Zeitpunkt.",
+      "fields": {
+        "entity_id": {
+          "name": "Zähler",
+          "description": "Zählerstand-Sensor(en)"
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": ""
+        }
+      }
+    },
+    "import_readings": {
+      "name": "Ablesungen importieren (CSV)",
+      "description": "Importiert Ablesungen, z. B. aus einem ECAS-Export.",
+      "fields": {
+        "entity_id": {
+          "name": "Zähler",
+          "description": "Zählerstand-Sensor(en)"
+        },
+        "csv": {
+          "name": "CSV",
+          "description": "Spalten Datum;Stand[;Notiz]"
+        },
+        "delimiter": {
+          "name": "Trennzeichen",
+          "description": "Leer = automatisch"
+        },
+        "date_format": {
+          "name": "Datumsformat",
+          "description": "Leer = automatisch"
+        }
+      }
+    },
+    "replace_meter": {
+      "name": "Zählerwechsel",
+      "description": "Endstand des alten und Anfangsstand des neuen Zählers erfassen.",
+      "fields": {
+        "entity_id": {
+          "name": "Zähler",
+          "description": "Zählerstand-Sensor(en)"
+        },
+        "old_final_reading": {
+          "name": "Endstand alt",
+          "description": ""
+        },
+        "new_initial_reading": {
+          "name": "Anfangsstand neu",
+          "description": ""
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Leer = jetzt"
+        },
+        "new_meter_number": {
+          "name": "Neue Zählernummer",
+          "description": ""
+        },
+        "note": {
+          "name": "Notiz",
+          "description": ""
+        }
+      }
+    },
+    "import_ecas": {
+      "name": "ECAS-Datenbank importieren",
+      "description": "Legt alle Zähler einer ECAS-Datenbank an und übernimmt die Ablesungen. Erst mit Probelauf prüfen.",
+      "fields": {
+        "path": {
+          "name": "Pfad",
+          "description": "Datei relativ zum HA-Konfigurationsverzeichnis, z. B. ecas-export.db"
+        },
+        "dry_run": {
+          "name": "Probelauf",
+          "description": "Nur Bericht erzeugen, nichts anlegen"
+        }
+      }
+    },
+    "merge_into_smart": {
+      "name": "Mit Smart Meter zusammenführen",
+      "description": "Trägt die manuellen Ablesungen als Verlauf eines Smart Meters nach. Erst mit Probelauf prüfen.",
+      "fields": {
+        "entity_id": {
+          "name": "Manueller Zähler",
+          "description": ""
+        },
+        "smart_entity_id": {
+          "name": "Smart Meter",
+          "description": ""
+        },
+        "dry_run": {
+          "name": "Probelauf",
+          "description": ""
+        },
+        "rewire_virtual": {
+          "name": "Virtuelle Zähler umstellen",
+          "description": ""
+        },
+        "update_energy": {
+          "name": "Energie-Dashboard umstellen",
+          "description": ""
+        },
+        "disable": {
+          "name": "Manuellen Zähler deaktivieren",
+          "description": ""
+        }
+      }
+    }
+  }
+}

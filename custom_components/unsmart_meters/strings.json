@@ -1,0 +1,365 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Unsmart Meters",
+        "menu_options": {
+          "physical": "Physical meter (manual readings)",
+          "virtual": "Virtual meter (formula)",
+          "ecas": "Import from ECAS database"
+        }
+      },
+      "physical": {
+        "title": "Physical meter",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Unit (empty = default)",
+          "meter_number": "Meter number",
+          "location": "Location / area",
+          "parent": "Parent meter",
+          "decimals": "Decimals",
+          "allow_decrease": "Allow decreasing readings",
+          "initial_reading": "Initial reading (optional)"
+        },
+        "data_description": {
+          "name": "Display name of the meter.",
+          "medium": "Sets default unit and Energy dashboard category.",
+          "unit": "Leave empty for the medium's default (m³ or kWh).",
+          "meter_number": "Number on the type plate; shown as device serial number.",
+          "location": "Suggested as area when the meter is created.",
+          "parent": "Main meter this meter belongs to (e.g. garden meter under main water meter). Shown as 'connected via' on the device page.",
+          "decimals": "Display precision.",
+          "allow_decrease": "Only for meters whose value may legitimately go down (e.g. oil tank level).",
+          "initial_reading": "Stored as first reading."
+        }
+      },
+      "virtual": {
+        "title": "Virtual meter",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Unit (empty = default)",
+          "parent": "Parent meter",
+          "decimals": "Decimals",
+          "variables": "Variables (one per line: name=sensor.entity)",
+          "formula": "Formula, e.g. main - garden"
+        },
+        "data_description": {
+          "name": "Display name of the meter.",
+          "medium": "Sets default unit and Energy dashboard category.",
+          "unit": "Leave empty for the medium's default (m³ or kWh).",
+          "parent": "Main meter this meter belongs to (e.g. garden meter under main water meter). Shown as 'connected via' on the device page.",
+          "decimals": "Display precision.",
+          "variables": "One per line: name=entity_id. Unsmart meters and any other numeric sensors are allowed.",
+          "formula": "Uses the variables, e.g. main - garden. Allowed: + - * / ** %, parentheses, min, max, abs, round."
+        },
+        "description": "A virtual meter is calculated from other meters by a formula.\n\n**Available meters** (copy a line into the variables field):\n{meters}"
+      },
+      "ecas": {
+        "title": "ECAS-Import",
+        "description": "Upload the ECAS database (.db) – or enter the path of a file in the config directory. A dry run is shown before importing. {error}",
+        "data": {
+          "file": "ECAS database",
+          "path": "or path in config directory"
+        },
+        "data_description": {
+          "file": "Export from the ECAS app",
+          "path": "e.g. ecas-export.db"
+        }
+      },
+      "ecas_confirm": {
+        "title": "Dry run",
+        "description": "These meters will be created. Submit to import.\n\n{report}"
+      }
+    },
+    "error": {
+      "invalid_formula": "Invalid formula or variables",
+      "unknown_variable": "Formula uses an undefined variable",
+      "ecas_failed": "Could not read file",
+      "ecas_no_file": "Please upload a file or enter a path"
+    },
+    "abort": {
+      "ecas_imported": "{created} meters imported. Skipped (already present): {skipped}"
+    }
+  },
+  "options": {
+    "step": {
+      "physical": {
+        "title": "Physical meter – edit",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Unit (empty = default)",
+          "meter_number": "Meter number",
+          "location": "Location / area",
+          "parent": "Parent meter",
+          "decimals": "Decimals",
+          "allow_decrease": "Allow decreasing readings"
+        },
+        "data_description": {
+          "name": "Display name of the meter.",
+          "medium": "Sets default unit and Energy dashboard category.",
+          "unit": "Leave empty for the medium's default (m³ or kWh).",
+          "meter_number": "Number on the type plate; shown as device serial number.",
+          "location": "Suggested as area when the meter is created.",
+          "parent": "Main meter this meter belongs to (e.g. garden meter under main water meter). Shown as 'connected via' on the device page.",
+          "decimals": "Display precision.",
+          "allow_decrease": "Only for meters whose value may legitimately go down (e.g. oil tank level)."
+        }
+      },
+      "virtual": {
+        "title": "Virtual meter – edit",
+        "description": "A virtual meter is calculated from other meters by a formula.\n\n**Available meters** (copy a line into the variables field):\n{meters}",
+        "data": {
+          "name": "Name",
+          "medium": "Medium",
+          "unit": "Unit (empty = default)",
+          "parent": "Parent meter",
+          "decimals": "Decimals",
+          "variables": "Variables (one per line: name=sensor.entity)",
+          "formula": "Formula, e.g. main - garden"
+        },
+        "data_description": {
+          "name": "Display name of the meter.",
+          "medium": "Sets default unit and Energy dashboard category.",
+          "unit": "Leave empty for the medium's default (m³ or kWh).",
+          "parent": "Main meter this meter belongs to (e.g. garden meter under main water meter). Shown as 'connected via' on the device page.",
+          "decimals": "Display precision.",
+          "variables": "One per line: name=entity_id. Unsmart meters and any other numeric sensors are allowed.",
+          "formula": "Uses the variables, e.g. main - garden. Allowed: + - * / ** %, parentheses, min, max, abs, round."
+        }
+      },
+      "init": {
+        "title": "Meter",
+        "menu_options": {
+          "physical": "Edit meter (name, hierarchy, …)",
+          "replace": "Record meter replacement",
+          "merge": "Merge into smart meter"
+        }
+      },
+      "replace": {
+        "title": "Meter replacement",
+        "description": "Last reading: {last}.\n\nThe replacement may be in the past. All readings after that time are then assigned to the new meter. The total continues without a jump. {error}",
+        "data": {
+          "timestamp": "Time of replacement",
+          "old_final_reading": "Final reading old meter",
+          "new_initial_reading": "Initial reading new meter",
+          "new_meter_number": "Meter number new meter",
+          "note": "Note"
+        },
+        "data_description": {
+          "old_final_reading": "Shown on the removed meter or in the replacement record.",
+          "new_initial_reading": "Usually 0 or a small factory value."
+        }
+      },
+      "merge": {
+        "title": "Merge into smart meter",
+        "description": "Manual readings are added as history of the smart meter – for the time before it started measuring. Existing smart meter values stay untouched. Please create a backup first. {error}",
+        "data": {
+          "smart_entity_id": "Smart meter sensor",
+          "rewire_virtual": "Rewire virtual meters",
+          "update_energy": "Update Energy dashboard",
+          "disable": "Disable manual meter afterwards"
+        },
+        "data_description": {
+          "smart_entity_id": "Meter reading sensor of the smart meter.",
+          "rewire_virtual": "Virtual meters use the smart meter; the formula keeps values unchanged.",
+          "update_energy": "Replaces the manual meter's statistic in the Energy dashboard.",
+          "disable": "Readings are kept; can be re-enabled anytime."
+        }
+      },
+      "merge_confirm": {
+        "title": "Preview",
+        "description": "{report}\n\nSubmit to execute."
+      }
+    },
+    "error": {
+      "invalid_formula": "Invalid formula or variables",
+      "unknown_variable": "Formula uses an undefined variable",
+      "replace_failed": "Replacement not possible – see note above",
+      "invalid_datetime": "Invalid time",
+      "future_datetime": "Time is in the future",
+      "merge_failed": "Merge not possible – see note above"
+    },
+    "abort": {
+      "merged": "Merged into {smart}."
+    }
+  },
+  "selector": {
+    "medium": {
+      "options": {
+        "water": "Water",
+        "gas": "Gas",
+        "electricity": "Electricity",
+        "heat": "Heat",
+        "oil": "Heating oil",
+        "other": "Other"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "reading": {
+        "name": "Reading"
+      },
+      "virtual": {
+        "name": "Value"
+      },
+      "last_reading_time": {
+        "name": "Last reading"
+      },
+      "last_consumption": {
+        "name": "Consumption since previous reading"
+      },
+      "daily_average_total": {
+        "name": "Daily average (all time)"
+      },
+      "daily_average_30": {
+        "name": "Daily average 30 days"
+      },
+      "daily_average_365": {
+        "name": "Daily average 365 days"
+      }
+    },
+    "number": {
+      "new_reading": {
+        "name": "New reading"
+      }
+    }
+  },
+  "services": {
+    "record_reading": {
+      "name": "Record reading",
+      "description": "Records a reading, optionally backdated.",
+      "fields": {
+        "entity_id": {
+          "name": "Meter",
+          "description": "Reading sensor(s)"
+        },
+        "value": {
+          "name": "Value",
+          "description": "Value shown on the meter"
+        },
+        "timestamp": {
+          "name": "Timestamp",
+          "description": "Empty = now"
+        },
+        "note": {
+          "name": "Note",
+          "description": ""
+        }
+      }
+    },
+    "delete_reading": {
+      "name": "Delete reading",
+      "description": "Deletes the reading at the given time.",
+      "fields": {
+        "entity_id": {
+          "name": "Meter",
+          "description": "Reading sensor(s)"
+        },
+        "timestamp": {
+          "name": "Timestamp",
+          "description": ""
+        }
+      }
+    },
+    "import_readings": {
+      "name": "Import readings (CSV)",
+      "description": "Imports readings, e.g. from an ECAS export.",
+      "fields": {
+        "entity_id": {
+          "name": "Meter",
+          "description": "Reading sensor(s)"
+        },
+        "csv": {
+          "name": "CSV",
+          "description": "Columns date;value[;note]"
+        },
+        "delimiter": {
+          "name": "Delimiter",
+          "description": "Empty = auto"
+        },
+        "date_format": {
+          "name": "Date format",
+          "description": "Empty = auto"
+        }
+      }
+    },
+    "replace_meter": {
+      "name": "Replace meter",
+      "description": "Record final reading of old and initial reading of new meter.",
+      "fields": {
+        "entity_id": {
+          "name": "Meter",
+          "description": "Reading sensor(s)"
+        },
+        "old_final_reading": {
+          "name": "Old final reading",
+          "description": ""
+        },
+        "new_initial_reading": {
+          "name": "New initial reading",
+          "description": ""
+        },
+        "timestamp": {
+          "name": "Timestamp",
+          "description": "Empty = now"
+        },
+        "new_meter_number": {
+          "name": "New meter number",
+          "description": ""
+        },
+        "note": {
+          "name": "Note",
+          "description": ""
+        }
+      }
+    },
+    "import_ecas": {
+      "name": "Import ECAS database",
+      "description": "Creates all meters of an ECAS database and imports readings. Check with a dry run first.",
+      "fields": {
+        "path": {
+          "name": "Path",
+          "description": "File relative to the HA config directory"
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Only report, create nothing"
+        }
+      }
+    },
+    "merge_into_smart": {
+      "name": "Merge into smart meter",
+      "description": "Adds manual readings as smart meter history. Check with a dry run first.",
+      "fields": {
+        "entity_id": {
+          "name": "Manual meter",
+          "description": ""
+        },
+        "smart_entity_id": {
+          "name": "Smart Meter",
+          "description": ""
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": ""
+        },
+        "rewire_virtual": {
+          "name": "Rewire virtual meters",
+          "description": ""
+        },
+        "update_energy": {
+          "name": "Update Energy dashboard",
+          "description": ""
+        },
+        "disable": {
+          "name": "Disable manual meter",
+          "description": ""
+        }
+      }
+    }
+  }
+}

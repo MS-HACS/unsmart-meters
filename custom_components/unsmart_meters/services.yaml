@@ -1,0 +1,79 @@
+record_reading:
+  fields:
+    entity_id:
+      required: true
+      selector: {entity: {integration: unsmart_meters, domain: sensor, multiple: true}}
+    value:
+      required: true
+      selector: {number: {mode: box, step: any}}
+    timestamp:
+      selector: {datetime: {}}
+    note:
+      selector: {text: {}}
+delete_reading:
+  fields:
+    entity_id:
+      required: true
+      selector: {entity: {integration: unsmart_meters, domain: sensor, multiple: true}}
+    timestamp:
+      required: true
+      selector: {datetime: {}}
+import_readings:
+  fields:
+    entity_id:
+      required: true
+      selector: {entity: {integration: unsmart_meters, domain: sensor, multiple: true}}
+    csv:
+      required: true
+      selector: {text: {multiline: true}}
+    delimiter:
+      selector: {text: {}}
+    date_format:
+      example: "%d.%m.%Y %H:%M"
+      selector: {text: {}}
+replace_meter:
+  fields:
+    entity_id:
+      required: true
+      selector: {entity: {integration: unsmart_meters, domain: sensor, multiple: true}}
+    old_final_reading:
+      required: true
+      selector: {number: {mode: box, step: any}}
+    new_initial_reading:
+      required: true
+      selector: {number: {mode: box, step: any}}
+    timestamp:
+      selector: {datetime: {}}
+    new_meter_number:
+      selector: {text: {}}
+    note:
+      selector: {text: {}}
+import_ecas:
+  fields:
+    path:
+      required: true
+      example: "ecas-export.db"
+      selector: {text: {}}
+    dry_run:
+      default: true
+      selector: {boolean: {}}
+merge_into_smart:
+  fields:
+    entity_id:
+      required: true
+      selector: {entity: {integration: unsmart_meters, domain: sensor}}
+    smart_entity_id:
+      required: true
+      selector: {entity: {domain: sensor}}
+    dry_run:
+      default: true
+      selector: {boolean: {}}
+    rewire_virtual:
+      default: true
+      selector: {boolean: {}}
+    update_energy:
+      default: true
+      selector: {boolean: {}}
+    disable:
+      default: true
+      selector: {boolean: {}}
