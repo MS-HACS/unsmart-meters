@@ -1,13 +1,20 @@
 """Tests für Ablesungen, Zählerwechsel, Formeln und CSV-Import."""
-from datetime import datetime, timedelta, timezone
+
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from unsmart_meters.csv_import import parse_csv
-from unsmart_meters.formula import FormulaError, evaluate, parse_variables, variables_in
+from unsmart_meters.formula import (
+    FormulaError,
+    evaluate,
+    format_number,
+    parse_variables,
+    variable_name,
+    variables_in,
+)
 from unsmart_meters.readings import ReadingError, ReadingLog
 
-UTC = timezone.utc
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -50,13 +57,19 @@ def test_roundtrip():
 def test_formula():
     assert evaluate("haupt - garten * 2", {"haupt": 10, "garten": 3}) == 4
     assert variables_in("max(a, b) + 1") == {"a", "b"}
-    assert parse_variables("a=sensor.x\nb = sensor.y") == {"a": "sensor.x", "b": "sensor.y"}
+    assert parse_variables("a=sensor.x\nb = sensor.y") == {
+        "a": "sensor.x",
+        "b": "sensor.y",
+    }
     with pytest.raises(FormulaError):
         evaluate("__import__('os')", {})
 
 
 def test_csv_header_and_german_numbers():
-    rows = parse_csv("Datum;Zählerstand;Notiz\n01.01.2026;1.234,5;Start\n02.01.2026 08:00;1240\n", UTC)
+    rows = parse_csv(
+        "Datum;Zählerstand;Notiz\n01.01.2026;1.234,5;Start\n02.01.2026 08:00;1240\n",
+        UTC,
+    )
     assert rows[0][1] == 1234.5 and rows[0][2] == "Start"
     assert rows[1][0] == datetime(2026, 1, 2, 8, 0, tzinfo=UTC)
 
@@ -70,8 +83,8 @@ def test_backdated_replacement_reassigns_later_readings():
     log = ReadingLog()
     log.add(T0, 100)
     log.add(T0 + timedelta(days=10), 110)
-    # Wechsel vergessen: neuer Zähler zeigt später 3 und 7 – wurde als unplausibel abgelehnt,
-    # daher erst mit erlaubten Rückgängen eintragen, um den Fall nachzustellen
+    # Wechsel vergessen: neuer Zähler zeigt später 3 und 7. Das würde als
+    # unplausibel abgelehnt, daher mit erlaubten Rückgängen nachstellen
     log.allow_decrease = True
     log.add(T0 + timedelta(days=20), 3)
     log.add(T0 + timedelta(days=30), 7)
@@ -88,7 +101,9 @@ def test_backdated_replacement_inconsistent_is_rejected():
     log.add(T0 + timedelta(days=10), 110)
     log.add(T0 + timedelta(days=20), 120)  # gehört eindeutig noch zum alten Zähler
     with pytest.raises(ReadingError):
-        log.replace_meter(T0 + timedelta(days=15), 105, 50)  # 120 -> neuer Zähler ok, aber 105 < 110
+        log.replace_meter(
+            T0 + timedelta(days=15), 105, 50
+        )  # 120 -> neuer Zähler ok, aber 105 < 110
     assert len(log.readings) == 3  # unverändert
 
 
@@ -117,7 +132,6 @@ def test_delete_replacement_without_old_final_reading():
 
 
 def test_format_number_and_variable_name():
-    from unsmart_meters.formula import format_number, variable_name
     assert format_number(597223.154) == "597223.154"  # :g würde auf 597223 runden
     assert format_number(10.85150) == "10.8515"
     assert variable_name("Wasser (Neben MuM)") == "wasser_neben_mum"

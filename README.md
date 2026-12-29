@@ -4,7 +4,7 @@
 
 Funktional orientiert sich die Integration an der Android-App ECAS; eine vorhandene ECAS-Datenbank lässt sich vollständig übernehmen.
 
-> Status: 0.6.3, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
+> Status: 0.6.4, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
 
 ---
 
@@ -307,6 +307,14 @@ Tests ausführen:
 ```bash
 pip install pytest
 pytest tests
+```
+
+Formatierung und Stilprüfung mit [ruff](https://docs.astral.sh/ruff/) (Einstellungen in `pyproject.toml`, angelehnt an Home Assistant Core: 88 Zeichen je Zeile, Docstrings, begrenzte Komplexität):
+
+```bash
+pip install ruff
+ruff format .
+ruff check .
 ```
 
 Auf GitHub prüft der Workflow `.github/workflows/validate.yml` bei jedem Push zusätzlich mit *hassfest* und der HACS-Validierung.

@@ -1,0 +1,23 @@
+# Nur Werkzeug-Konfiguration (Formatierung/Lint), keine Paketdefinition.
+# Angelehnt an die Einstellungen von Home Assistant Core.
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "D", "PL"]
+ignore = [
+    "D105", "D107",          # triviale __init__/Magic-Methoden ohne Docstring
+    "D203", "D213",          # Docstring-Stil wie Home Assistant
+    "PLR0913", "PLR2004",    # viele Parameter / Zahlen-Literale sind hier fachlich
+]
+[tool.ruff.lint.per-file-ignores]
+# Testnamen beschreiben bereits, was geprüft wird
+"tests/*" = ["D103"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["unsmart_meters"]

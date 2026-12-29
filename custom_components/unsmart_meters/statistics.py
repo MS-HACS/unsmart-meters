@@ -103,7 +103,10 @@ def async_update_statistics(hass: HomeAssistant, manager: MeterManager) -> None:
 
     recorder.async_clear_statistics([manager.statistic_id])
     if rows:
-        metadata = build_metadata(manager.statistic_id,
-                                  f"{manager.config.get(CONF_NAME)} (Ablesungen)",
-                                  manager.unit, DOMAIN)
+        metadata = build_metadata(
+            manager.statistic_id,
+            f"{manager.config.get(CONF_NAME)} (Ablesungen)",
+            manager.unit,
+            DOMAIN,
+        )
         async_add_external_statistics(hass, metadata, rows)

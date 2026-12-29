@@ -7,15 +7,26 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
 from .const import (
-    CONF_KIND, CONF_LOCATION, CONF_MEDIUM, CONF_METER_NUMBER, CONF_NAME,
-    CONF_PARENT, DOMAIN, KIND_VIRTUAL, SIGNAL_UPDATED,
+    CONF_KIND,
+    CONF_LOCATION,
+    CONF_MEDIUM,
+    CONF_METER_NUMBER,
+    CONF_NAME,
+    CONF_PARENT,
+    DOMAIN,
+    KIND_VIRTUAL,
+    SIGNAL_UPDATED,
 )
 from .manager import MeterManager
 
 # Modellbezeichnung des Geräts je Medium
 _MEDIUM_LABEL = {
-    "water": "Wasserzähler", "gas": "Gaszähler", "electricity": "Stromzähler",
-    "heat": "Wärmemengenzähler", "oil": "Ölzähler", "other": "Zähler",
+    "water": "Wasserzähler",
+    "gas": "Gaszähler",
+    "electricity": "Stromzähler",
+    "heat": "Wärmemengenzähler",
+    "oil": "Ölzähler",
+    "other": "Zähler",
 }
 
 
@@ -30,7 +41,7 @@ class UnsmartEntity(Entity):
     _attr_should_poll = False
 
     def __init__(self, manager: MeterManager, key: str) -> None:
-        """``key`` ist zugleich Unique-ID-Suffix und Übersetzungsschlüssel des Namens."""
+        """``key`` dient als Unique-ID-Suffix und Übersetzungsschlüssel."""
         self.manager = manager
         cfg = manager.config
         self._attr_unique_id = f"{manager.entry.entry_id}_{key}"
@@ -51,7 +62,11 @@ class UnsmartEntity(Entity):
         self._attr_device_info = info
 
     async def async_added_to_hass(self) -> None:
-        """Bei Änderungen am Zähler (Ablesungen, Hierarchie) den Zustand neu schreiben."""
-        self.async_on_remove(async_dispatcher_connect(
-            self.hass, SIGNAL_UPDATED.format(self.manager.entry.entry_id),
-            self.async_write_ha_state))
+        """Bei Änderungen (Ablesungen, Hierarchie) den Zustand neu schreiben."""
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                SIGNAL_UPDATED.format(self.manager.entry.entry_id),
+                self.async_write_ha_state,
+            )
+        )

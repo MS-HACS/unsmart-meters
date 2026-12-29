@@ -18,27 +18,52 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-
-import voluptuous as vol
+from functools import partial
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
+import voluptuous as vol
 
 from . import readings
 from .const import (
-    ATTR_CSV, ATTR_DATE_FORMAT, ATTR_DELIMITER, ATTR_DISABLE, ATTR_DRY_RUN, ATTR_NEW_INITIAL,
-    ATTR_NEW_NUMBER, ATTR_NOTE, ATTR_OLD_FINAL, ATTR_PATH, ATTR_REWIRE_VIRTUAL,
-    ATTR_SMART_ENTITY, ATTR_TIMESTAMP, ATTR_UPDATE_ENERGY, ATTR_VALUE, CONF_METER_NUMBER,
-    DOMAIN, SERVICE_DELETE, SERVICE_IMPORT, SERVICE_IMPORT_ECAS, SERVICE_MERGE,
-    SERVICE_RECORD, SERVICE_REPLACE, SIGNAL_UPDATED,
+    ATTR_CSV,
+    ATTR_DATE_FORMAT,
+    ATTR_DELIMITER,
+    ATTR_DISABLE,
+    ATTR_DRY_RUN,
+    ATTR_NEW_INITIAL,
+    ATTR_NEW_NUMBER,
+    ATTR_NOTE,
+    ATTR_OLD_FINAL,
+    ATTR_PATH,
+    ATTR_REWIRE_VIRTUAL,
+    ATTR_SMART_ENTITY,
+    ATTR_TIMESTAMP,
+    ATTR_UPDATE_ENERGY,
+    ATTR_VALUE,
+    CONF_METER_NUMBER,
+    DOMAIN,
+    SERVICE_DELETE,
+    SERVICE_IMPORT,
+    SERVICE_IMPORT_ECAS,
+    SERVICE_MERGE,
+    SERVICE_RECORD,
+    SERVICE_REPLACE,
+    SIGNAL_UPDATED,
 )
 from .csv_import import parse_csv
 from .ecas_setup import async_import_ecas
@@ -54,39 +79,49 @@ type UnsmartConfigEntry = ConfigEntry[MeterManager]
 # --- Schemas der Aktionen ----------------------------------------------------
 _TARGET = {vol.Required(ATTR_ENTITY_ID): cv.entity_ids}
 SCHEMAS = {
-    SERVICE_RECORD: vol.Schema({
-        **_TARGET,
-        vol.Required(ATTR_VALUE): vol.Coerce(float),
-        vol.Optional(ATTR_TIMESTAMP): cv.datetime,
-        vol.Optional(ATTR_NOTE, default=""): cv.string,
-    }),
+    SERVICE_RECORD: vol.Schema(
+        {
+            **_TARGET,
+            vol.Required(ATTR_VALUE): vol.Coerce(float),
+            vol.Optional(ATTR_TIMESTAMP): cv.datetime,
+            vol.Optional(ATTR_NOTE, default=""): cv.string,
+        }
+    ),
     SERVICE_DELETE: vol.Schema({**_TARGET, vol.Required(ATTR_TIMESTAMP): cv.datetime}),
-    SERVICE_IMPORT: vol.Schema({
-        **_TARGET,
-        vol.Required(ATTR_CSV): cv.string,
-        vol.Optional(ATTR_DELIMITER): cv.string,
-        vol.Optional(ATTR_DATE_FORMAT): cv.string,
-    }),
-    SERVICE_REPLACE: vol.Schema({
-        **_TARGET,
-        vol.Required(ATTR_OLD_FINAL): vol.Coerce(float),
-        vol.Required(ATTR_NEW_INITIAL): vol.Coerce(float),
-        vol.Optional(ATTR_TIMESTAMP): cv.datetime,
-        vol.Optional(ATTR_NEW_NUMBER): cv.string,
-        vol.Optional(ATTR_NOTE, default=""): cv.string,
-    }),
-    SERVICE_IMPORT_ECAS: vol.Schema({
-        vol.Required(ATTR_PATH): cv.string,
-        vol.Optional(ATTR_DRY_RUN, default=True): cv.boolean,
-    }),
-    SERVICE_MERGE: vol.Schema({
-        **_TARGET,
-        vol.Required(ATTR_SMART_ENTITY): cv.entity_id,
-        vol.Optional(ATTR_DRY_RUN, default=True): cv.boolean,
-        vol.Optional(ATTR_REWIRE_VIRTUAL, default=True): cv.boolean,
-        vol.Optional(ATTR_UPDATE_ENERGY, default=True): cv.boolean,
-        vol.Optional(ATTR_DISABLE, default=True): cv.boolean,
-    }),
+    SERVICE_IMPORT: vol.Schema(
+        {
+            **_TARGET,
+            vol.Required(ATTR_CSV): cv.string,
+            vol.Optional(ATTR_DELIMITER): cv.string,
+            vol.Optional(ATTR_DATE_FORMAT): cv.string,
+        }
+    ),
+    SERVICE_REPLACE: vol.Schema(
+        {
+            **_TARGET,
+            vol.Required(ATTR_OLD_FINAL): vol.Coerce(float),
+            vol.Required(ATTR_NEW_INITIAL): vol.Coerce(float),
+            vol.Optional(ATTR_TIMESTAMP): cv.datetime,
+            vol.Optional(ATTR_NEW_NUMBER): cv.string,
+            vol.Optional(ATTR_NOTE, default=""): cv.string,
+        }
+    ),
+    SERVICE_IMPORT_ECAS: vol.Schema(
+        {
+            vol.Required(ATTR_PATH): cv.string,
+            vol.Optional(ATTR_DRY_RUN, default=True): cv.boolean,
+        }
+    ),
+    SERVICE_MERGE: vol.Schema(
+        {
+            **_TARGET,
+            vol.Required(ATTR_SMART_ENTITY): cv.entity_id,
+            vol.Optional(ATTR_DRY_RUN, default=True): cv.boolean,
+            vol.Optional(ATTR_REWIRE_VIRTUAL, default=True): cv.boolean,
+            vol.Optional(ATTR_UPDATE_ENERGY, default=True): cv.boolean,
+            vol.Optional(ATTR_DISABLE, default=True): cv.boolean,
+        }
+    ),
 }
 
 
@@ -115,11 +150,95 @@ def _managers(hass: HomeAssistant, call: ServiceCall) -> list[MeterManager]:
 
 
 async def _user_errors(coro: Awaitable):
-    """Fachliche Fehler (unplausible Ablesung) als verständliche Meldung an die Oberfläche."""
+    """Fachliche Fehler (z. B. unplausible Ablesung) verständlich anzeigen."""
     try:
         return await coro
     except ReadingError as err:
         raise ServiceValidationError(str(err)) from err
+
+
+# --- Aktionen (Dienste) -----------------------------------------------------
+# Jede Aktion bekommt ``hass`` per functools.partial; so bleiben die
+# Funktionen einzeln lesbar statt verschachtelt in async_setup.
+
+
+async def _record(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Ablesung erfassen (optional rückdatiert)."""
+    for manager in _managers(hass, call):
+        await _user_errors(
+            manager.async_record(
+                _local(call.data.get(ATTR_TIMESTAMP)),
+                call.data[ATTR_VALUE],
+                call.data[ATTR_NOTE],
+            )
+        )
+
+
+async def _delete(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Ablesung löschen; bei einer Wechsel-Ablesung den ganzen Zählerwechsel."""
+    for manager in _managers(hass, call):
+        if not await _user_errors(
+            manager.async_delete(_local(call.data[ATTR_TIMESTAMP]))
+        ):
+            raise ServiceValidationError("Keine Ablesung mit diesem Zeitstempel")
+
+
+async def _import_readings(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Ablesungen aus CSV-Text übernehmen."""
+    try:
+        rows = parse_csv(
+            call.data[ATTR_CSV],
+            dt_util.get_default_time_zone(),
+            call.data.get(ATTR_DELIMITER),
+            call.data.get(ATTR_DATE_FORMAT),
+        )
+    except ValueError as err:
+        raise ServiceValidationError(f"CSV fehlerhaft: {err}") from err
+    imported = 0
+    for manager in _managers(hass, call):
+        imported += await _user_errors(manager.async_import(rows))
+    return {"imported": imported, "rows": len(rows)}
+
+
+async def _replace(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Zählerwechsel erfassen (auch rückwirkend), optional neue Zählernummer."""
+    for manager in _managers(hass, call):
+        await _user_errors(
+            manager.async_replace(
+                _local(call.data.get(ATTR_TIMESTAMP)),
+                call.data[ATTR_OLD_FINAL],
+                call.data[ATTR_NEW_INITIAL],
+                call.data[ATTR_NOTE],
+            )
+        )
+        if number := call.data.get(ATTR_NEW_NUMBER):
+            hass.config_entries.async_update_entry(
+                manager.entry,
+                options={**manager.entry.options, CONF_METER_NUMBER: number},
+            )
+
+
+async def _import_ecas(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """ECAS-Datenbank aus dem Konfigurationsverzeichnis importieren/prüfen."""
+    return await async_import_ecas(hass, call.data[ATTR_PATH], call.data[ATTR_DRY_RUN])
+
+
+async def _merge(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Manuellen Zähler mit einem Smart Meter zusammenführen (oder Probelauf)."""
+    managers = _managers(hass, call)
+    if len(managers) != 1:
+        raise ServiceValidationError("Bitte genau einen manuellen Zähler angeben")
+    plan = await async_plan_merge(hass, managers[0], call.data[ATTR_SMART_ENTITY])
+    if call.data[ATTR_DRY_RUN]:
+        return {"dry_run": True, **plan.report()}
+    return await async_apply_merge(
+        hass,
+        managers[0],
+        plan,
+        rewire_virtual=call.data[ATTR_REWIRE_VIRTUAL],
+        update_energy=call.data[ATTR_UPDATE_ENERGY],
+        disable=call.data[ATTR_DISABLE],
+    )
 
 
 # --- Einrichtung -------------------------------------------------------------
@@ -128,56 +247,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Meldungen der reinen Logik (readings.py) sollen Ortszeit zeigen
     readings.DISPLAY_TZ = dt_util.get_default_time_zone()
 
-    async def record(call: ServiceCall) -> None:
-        """Ablesung erfassen (optional rückdatiert)."""
-        for manager in _managers(hass, call):
-            await _user_errors(manager.async_record(
-                _local(call.data.get(ATTR_TIMESTAMP)), call.data[ATTR_VALUE], call.data[ATTR_NOTE]))
-
-    async def delete(call: ServiceCall) -> None:
-        """Ablesung löschen; bei einer Wechsel-Ablesung den ganzen Zählerwechsel."""
-        for manager in _managers(hass, call):
-            if not await _user_errors(manager.async_delete(_local(call.data[ATTR_TIMESTAMP]))):
-                raise ServiceValidationError("Keine Ablesung mit diesem Zeitstempel")
-
-    async def import_readings(call: ServiceCall) -> ServiceResponse:
-        """Ablesungen aus CSV-Text übernehmen."""
-        try:
-            rows = parse_csv(call.data[ATTR_CSV], dt_util.get_default_time_zone(),
-                             call.data.get(ATTR_DELIMITER), call.data.get(ATTR_DATE_FORMAT))
-        except ValueError as err:
-            raise ServiceValidationError(f"CSV fehlerhaft: {err}") from err
-        imported = 0
-        for manager in _managers(hass, call):
-            imported += await _user_errors(manager.async_import(rows))
-        return {"imported": imported, "rows": len(rows)}
-
-    async def replace(call: ServiceCall) -> None:
-        """Zählerwechsel erfassen (auch rückwirkend), optional neue Zählernummer."""
-        for manager in _managers(hass, call):
-            await _user_errors(manager.async_replace(
-                _local(call.data.get(ATTR_TIMESTAMP)), call.data[ATTR_OLD_FINAL],
-                call.data[ATTR_NEW_INITIAL], call.data[ATTR_NOTE]))
-            if number := call.data.get(ATTR_NEW_NUMBER):
-                hass.config_entries.async_update_entry(
-                    manager.entry, options={**manager.entry.options, CONF_METER_NUMBER: number})
-
-    async def import_ecas(call: ServiceCall) -> ServiceResponse:
-        """ECAS-Datenbank aus dem Konfigurationsverzeichnis importieren (oder Probelauf)."""
-        return await async_import_ecas(hass, call.data[ATTR_PATH], call.data[ATTR_DRY_RUN])
-
-    async def merge(call: ServiceCall) -> ServiceResponse:
-        """Manuellen Zähler mit einem Smart Meter zusammenführen (oder Probelauf)."""
-        managers = _managers(hass, call)
-        if len(managers) != 1:
-            raise ServiceValidationError("Bitte genau einen manuellen Zähler angeben")
-        plan = await async_plan_merge(hass, managers[0], call.data[ATTR_SMART_ENTITY])
-        if call.data[ATTR_DRY_RUN]:
-            return {"dry_run": True, **plan.report()}
-        return await async_apply_merge(
-            hass, managers[0], plan, rewire_virtual=call.data[ATTR_REWIRE_VIRTUAL],
-            update_energy=call.data[ATTR_UPDATE_ENERGY], disable=call.data[ATTR_DISABLE])
-
     # (Name, Funktion, Antwortverhalten, nur für Administratoren)
     # Admin-only sind die Dienste, die über das Erfassen von Ablesungen
     # hinausgehen: Der ECAS-Import liest Dateien aus dem Konfigurations-
@@ -185,20 +254,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # (nicht rückgängig machbar) Statistiken eines fremden Sensors, ändert
     # das Energie-Dashboard und Formeln und deaktiviert den Zähler.
     services: list[tuple[str, Callable, SupportsResponse, bool]] = [
-        (SERVICE_RECORD, record, SupportsResponse.NONE, False),
-        (SERVICE_DELETE, delete, SupportsResponse.NONE, False),
-        (SERVICE_IMPORT, import_readings, SupportsResponse.OPTIONAL, False),
-        (SERVICE_REPLACE, replace, SupportsResponse.NONE, False),
-        (SERVICE_IMPORT_ECAS, import_ecas, SupportsResponse.ONLY, True),
-        (SERVICE_MERGE, merge, SupportsResponse.ONLY, True),
+        (SERVICE_RECORD, partial(_record, hass), SupportsResponse.NONE, False),
+        (SERVICE_DELETE, partial(_delete, hass), SupportsResponse.NONE, False),
+        (
+            SERVICE_IMPORT,
+            partial(_import_readings, hass),
+            SupportsResponse.OPTIONAL,
+            False,
+        ),
+        (SERVICE_REPLACE, partial(_replace, hass), SupportsResponse.NONE, False),
+        (SERVICE_IMPORT_ECAS, partial(_import_ecas, hass), SupportsResponse.ONLY, True),
+        (SERVICE_MERGE, partial(_merge, hass), SupportsResponse.ONLY, True),
     ]
     for name, handler, response, admin_only in services:
         if admin_only:
-            async_register_admin_service(hass, DOMAIN, name, handler, SCHEMAS[name],
-                                         supports_response=response)
+            async_register_admin_service(
+                hass, DOMAIN, name, handler, SCHEMAS[name], supports_response=response
+            )
         else:
-            hass.services.async_register(DOMAIN, name, handler, SCHEMAS[name],
-                                         supports_response=response)
+            hass.services.async_register(
+                DOMAIN, name, handler, SCHEMAS[name], supports_response=response
+            )
     return True
 
 
@@ -215,7 +291,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: UnsmartConfigEntry) -> b
     return True
 
 
-async def _async_options_updated(hass: HomeAssistant, entry: UnsmartConfigEntry) -> None:
+async def _async_options_updated(
+    hass: HomeAssistant, entry: UnsmartConfigEntry
+) -> None:
     """Nach Änderungen im Dialog: Zähler neu laden und alle anderen informieren.
 
     Die anderen Zähler werden benachrichtigt, weil sich die Hierarchie geändert

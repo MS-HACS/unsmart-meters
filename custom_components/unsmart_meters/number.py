@@ -19,8 +19,9 @@ from .manager import MeterManager
 from .readings import ReadingError
 
 
-async def async_setup_entry(hass: HomeAssistant, entry,
-                            async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Eingabefeld nur für physische Zähler anlegen."""
     manager: MeterManager = entry.runtime_data
     if manager.is_physical:
@@ -28,7 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry,
 
 
 class NewReadingNumber(UnsmartEntity, NumberEntity):
-    """Zeigt den zuletzt abgelesenen Rohwert; Setzen erfasst eine neue Ablesung (jetzt)."""
+    """Zeigt den letzten Rohwert; Setzen erfasst eine neue Ablesung (jetzt)."""
 
     _attr_mode = NumberMode.BOX
     _attr_native_min_value = 0
@@ -37,7 +38,9 @@ class NewReadingNumber(UnsmartEntity, NumberEntity):
     def __init__(self, manager: MeterManager) -> None:
         super().__init__(manager, "new_reading")
         self._attr_native_unit_of_measurement = manager.unit or None
-        self._attr_native_step = 10 ** -int(manager.config.get(CONF_DECIMALS, DEFAULT_DECIMALS))
+        self._attr_native_step = 10 ** -int(
+            manager.config.get(CONF_DECIMALS, DEFAULT_DECIMALS)
+        )
 
     @property
     def native_value(self) -> float | None:

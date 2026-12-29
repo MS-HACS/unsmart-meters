@@ -18,7 +18,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, tzinfo
 
-
 EVENT_REPLACE_OLD = "replace_old"  # Endstand des ausgebauten Zählers
 EVENT_REPLACE_NEW = "replace_new"  # Anfangsstand des eingebauten Zählers
 
@@ -31,7 +30,9 @@ class Reading:
     raw: float  # Wert, der auf dem Zähler stand
     offset: float = 0.0  # Summe aus früheren Zählerwechseln
     note: str = ""
-    event: str = ""  # "" = normale Ablesung, sonst EVENT_REPLACE_OLD / EVENT_REPLACE_NEW
+    event: str = (
+        ""  # "" = normale Ablesung, sonst EVENT_REPLACE_OLD / EVENT_REPLACE_NEW
+    )
 
     @property
     def total(self) -> float:
@@ -68,7 +69,7 @@ def _fmt(ts: datetime, with_time: bool = True) -> str:
 
 
 class ReadingError(ValueError):
-    """Ablesung oder Zählerwechsel unplausibel; die Meldung ist für Menschen formuliert."""
+    """Ablesung oder Zählerwechsel unplausibel; Meldung für Menschen formuliert."""
 
 
 @dataclass
@@ -153,11 +154,18 @@ class ReadingLog:
         """
         if any(abs((r.ts - ts).total_seconds()) < 2 for r in self.readings):
             raise ReadingError("Zu diesem Zeitpunkt existiert bereits eine Ablesung")
-        backup = [Reading(**vars(r)) for r in self.readings]  # tiefe Kopie für Rücknahme
+        backup = [
+            Reading(**vars(r)) for r in self.readings
+        ]  # tiefe Kopie für Rücknahme
         old_offset = self.offset_at(ts)
         old = Reading(ts, old_final, old_offset, note, EVENT_REPLACE_OLD)
-        new = Reading(ts + timedelta(seconds=1), new_initial,
-                      old.total - new_initial, note, EVENT_REPLACE_NEW)
+        new = Reading(
+            ts + timedelta(seconds=1),
+            new_initial,
+            old.total - new_initial,
+            note,
+            EVENT_REPLACE_NEW,
+        )
         delta = new.offset - old_offset
         later = [r for r in self.readings if r.ts > ts]
         for r in later:
@@ -175,11 +183,12 @@ class ReadingLog:
         """Prüft die gesamte Reihe auf nicht sinkende Gesamtstände."""
         if self.allow_decrease:
             return
-        for a, b in zip(self.readings, self.readings[1:]):
+        for a, b in zip(self.readings, self.readings[1:], strict=False):
             if b.total < a.total - 1e-9:
                 raise ReadingError(
                     f"Unstimmig: Stand {b.raw} vom {_fmt(b.ts)} ist kleiner als "
-                    f"{a.raw} vom {_fmt(a.ts)} (Rohwerte; Zählerwechsel prüfen)")
+                    f"{a.raw} vom {_fmt(a.ts)} (Rohwerte; Zählerwechsel prüfen)"
+                )
 
     def _previous(self, reading: Reading) -> Reading | None:
         """Die Ablesung unmittelbar vor ``reading`` oder None."""
@@ -202,7 +211,7 @@ class ReadingLog:
         return pairs
 
     def start_new_meter(self, ts: datetime, raw: float, note: str = "") -> Reading:
-        """Anfangsstand eines neuen Zählers nach der letzten Ablesung (= Endstand alt)."""
+        """Anfangsstand eines neuen Zählers nach der letzten Ablesung (Endstand alt)."""
         if self.last is None:
             return self.add(ts, raw, note)
         if ts <= self.last.ts:
@@ -218,7 +227,9 @@ class ReadingLog:
         und Anfangsstand neu) entfernt und spätere Ablesungen wieder dem alten
         Zähler zugeordnet.
         """
-        target = next((r for r in self.readings if abs((r.ts - ts).total_seconds()) < 1), None)
+        target = next(
+            (r for r in self.readings if abs((r.ts - ts).total_seconds()) < 1), None
+        )
         if target is None:
             return False
         if not target.event:  # normale Ablesung: einfach entfernen
@@ -226,27 +237,35 @@ class ReadingLog:
             return True
         for old, new in self.replacements():
             if target is old or target is new:
-                # Um diesen Betrag wurden spätere Ablesungen beim Wechsel verschoben.
-                # Bezug ist der Offset VOR dem Wechsel: beim Endstand alt gespeichert
-                # oder – bei Wechseln ohne Endstand (ECAS-Import) – die Ablesung davor.
-                before = old if old is not None else self._previous(new)
-                delta = new.offset - (before.offset if before else 0.0)
-                backup = [Reading(**vars(r)) for r in self.readings]  # tiefe Kopie für Rücknahme
-                self.readings = [r for r in self.readings if r is not old and r is not new]
-                for r in self.readings:
-                    if r.ts > new.ts:  # wieder dem alten Zähler zuordnen
-                        r.offset -= delta
-                try:
-                    self.validate()
-                except ReadingError:
-                    self.readings = backup
-                    raise
+                self._remove_replacement(old, new)
                 return True
         self.readings.remove(target)
         return True
 
+    def _remove_replacement(self, old: Reading | None, new: Reading) -> None:
+        """Einen Zählerwechsel (Endstand alt + Anfangsstand neu) rückgängig machen.
+
+        Beim Wechsel wurden alle späteren Ablesungen um ``delta`` verschoben,
+        damit der Gesamtstand weiterläuft. Diese Verschiebung wird hier wieder
+        abgezogen. Bezug ist der Offset VOR dem Wechsel: beim Endstand alt
+        gespeichert oder – bei Wechseln ohne Endstand (ECAS-Import) – an der
+        Ablesung davor. Ist das Ergebnis unstimmig, bleibt alles unverändert.
+        """
+        before = old if old is not None else self._previous(new)
+        delta = new.offset - (before.offset if before else 0.0)
+        backup = [Reading(**vars(r)) for r in self.readings]  # tiefe Kopie
+        self.readings = [r for r in self.readings if r is not old and r is not new]
+        for r in self.readings:
+            if r.ts > new.ts:  # wieder dem alten Zähler zuordnen
+                r.offset -= delta
+        try:
+            self.validate()
+        except ReadingError:
+            self.readings = backup
+            raise
+
     def _check_monotonic(self, new: Reading) -> None:
-        """Neue Ablesung muss zwischen ihren zeitlichen Nachbarn liegen (Gesamtstand)."""
+        """Neue Ablesung muss zwischen ihren zeitlichen Nachbarn liegen."""
         if self.allow_decrease:
             return
         earlier = [r for r in self.readings if r.ts <= new.ts]

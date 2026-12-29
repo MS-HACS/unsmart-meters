@@ -10,11 +10,13 @@ Alle Werte stammen aus dem MeterManager; die Sensoren berechnen nichts selbst
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime
+import logging
 
 from homeassistant.components.sensor import (
-    SensorDeviceClass, SensorEntity, SensorStateClass,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
 )
 from homeassistant.const import EntityCategory
 from homeassistant.core import Event, HomeAssistant, callback
@@ -22,9 +24,19 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import (
-    CONF_DECIMALS, CONF_FORMULA, CONF_LOCATION, CONF_MEDIUM, CONF_MERGED_INTO,
-    CONF_METER_NUMBER, CONF_PARENT, CONF_VARIABLES, DEFAULT_DECIMALS, DOMAIN, MEDIUMS,
-    UID_READING, UID_VIRTUAL,
+    CONF_DECIMALS,
+    CONF_FORMULA,
+    CONF_LOCATION,
+    CONF_MEDIUM,
+    CONF_MERGED_INTO,
+    CONF_METER_NUMBER,
+    CONF_PARENT,
+    CONF_VARIABLES,
+    DEFAULT_DECIMALS,
+    DOMAIN,
+    MEDIUMS,
+    UID_READING,
+    UID_VIRTUAL,
 )
 from .entity import UnsmartEntity
 from .formula import FormulaError, evaluate, parse_variables
@@ -53,19 +65,22 @@ def _device_class(manager: MeterManager) -> SensorDeviceClass | None:
     return None
 
 
-async def async_setup_entry(hass: HomeAssistant, entry,
-                            async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Sensoren für einen Zähler anlegen."""
     manager: MeterManager = entry.runtime_data
     if manager.is_physical:
-        async_add_entities([
-            ReadingSensor(manager),
-            LastReadingTimeSensor(manager),
-            LastConsumptionSensor(manager),
-            DailyAverageSensor(manager, None),  # gesamter Zeitraum
-            DailyAverageSensor(manager, 30),
-            DailyAverageSensor(manager, 365),
-        ])
+        async_add_entities(
+            [
+                ReadingSensor(manager),
+                LastReadingTimeSensor(manager),
+                LastConsumptionSensor(manager),
+                DailyAverageSensor(manager, None),  # gesamter Zeitraum
+                DailyAverageSensor(manager, 30),
+                DailyAverageSensor(manager, 365),
+            ]
+        )
     else:
         async_add_entities([VirtualMeterSensor(manager)])
 
@@ -78,8 +93,11 @@ def _title(hass: HomeAssistant, entry_id: str | None) -> str | None:
 
 def _children(hass: HomeAssistant, entry_id: str) -> list[str]:
     """Namen aller Zähler, die diesen Zähler als übergeordneten Zähler haben."""
-    return sorted(e.title for e in hass.config_entries.async_entries(DOMAIN)
-                  if {**e.data, **e.options}.get(CONF_PARENT) == entry_id)
+    return sorted(
+        e.title
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if {**e.data, **e.options}.get(CONF_PARENT) == entry_id
+    )
 
 
 class _ValueSensor(UnsmartEntity, SensorEntity):
@@ -89,7 +107,8 @@ class _ValueSensor(UnsmartEntity, SensorEntity):
         super().__init__(manager, key)
         self._attr_native_unit_of_measurement = manager.unit or None
         self._attr_suggested_display_precision = int(
-            manager.config.get(CONF_DECIMALS, DEFAULT_DECIMALS))
+            manager.config.get(CONF_DECIMALS, DEFAULT_DECIMALS)
+        )
 
 
 class ReadingSensor(_ValueSensor):
@@ -202,8 +221,11 @@ class VirtualMeterSensor(_ValueSensor):
 
     async def async_added_to_hass(self) -> None:
         """Auf Änderungen aller Quell-Entitäten reagieren."""
-        self.async_on_remove(async_track_state_change_event(
-            self.hass, list(self._vars.values()), self._on_change))
+        self.async_on_remove(
+            async_track_state_change_event(
+                self.hass, list(self._vars.values()), self._on_change
+            )
+        )
         self._recalculate()
 
     @callback
@@ -239,5 +261,9 @@ class VirtualMeterSensor(_ValueSensor):
     @property
     def extra_state_attributes(self) -> dict:
         """Formel, Variablen, letzter Fehler und übergeordneter Zähler."""
-        return {"formula": self._formula, "variables": self._vars, "error": self._error,
-                "parent": _title(self.hass, self.manager.config.get(CONF_PARENT))}
+        return {
+            "formula": self._formula,
+            "variables": self._vars,
+            "error": self._error,
+            "parent": _title(self.hass, self.manager.config.get(CONF_PARENT)),
+        }

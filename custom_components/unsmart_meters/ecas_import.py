@@ -29,10 +29,10 @@ Jede dieser Entscheidungen erscheint im Bericht des Probelaufs.
 
 from __future__ import annotations
 
-import re
-import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
+import re
+import sqlite3
 from typing import Literal, NamedTuple
 
 from .formula import format_number, variable_name
@@ -46,7 +46,9 @@ _UNITS = {"m3": "m³", "m^3": "m³", "l": "L", "kwh": "kWh", "mwh": "MWh"}
 class EcasEvent(NamedTuple):
     """Ein Eintrag im Importplan eines physischen Zählers."""
 
-    kind: Literal["reading", "new_meter"]  # normale Ablesung / Anfangsstand neuer Zähler
+    kind: Literal[
+        "reading", "new_meter"
+    ]  # normale Ablesung / Anfangsstand neuer Zähler
     ts: datetime
     value: float
     note: str
@@ -62,7 +64,9 @@ class EcasMeter:
     medium: str
     meter_number: str
     virtual: bool = False
-    factors: dict[int, float] = field(default_factory=dict)  # nur virtuell: ecas_id -> Faktor
+    factors: dict[int, float] = field(
+        default_factory=dict
+    )  # nur virtuell: ecas_id -> Faktor
     events: list[EcasEvent] = field(default_factory=list)  # nur physisch
     issues: list[str] = field(default_factory=list)  # Hinweise für den Bericht
 
@@ -84,10 +88,10 @@ def load_ecas(path: str, tz: tzinfo) -> list[EcasMeter]:
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         meters: list[EcasMeter] = []
-        for mid, name, units, comment, vmsetup, prod in con.execute(
+        for mid, raw_name, units, comment, vmsetup, prod in con.execute(
             "SELECT _id, name, units, comment, vmsetup, prod FROM meter ORDER BY _id"
         ):
-            name = (name or f"Zähler {mid}").strip()
+            name = (raw_name or f"Zähler {mid}").strip()
             unit = _UNITS.get((units or "").strip().lower(), (units or "").strip())
             medium = _guess_medium(name, unit)
             if not unit and medium == "electricity":
@@ -101,7 +105,9 @@ def load_ecas(path: str, tz: tzinfo) -> list[EcasMeter]:
             else:
                 rows = con.execute(
                     "SELECT date, value, comment, first FROM reading "
-                    "WHERE meterid=? ORDER BY date", (mid,)).fetchall()
+                    "WHERE meterid=? ORDER BY date",
+                    (mid,),
+                ).fetchall()
                 _plan_readings(meter, rows, tz)
             meters.append(meter)
         return meters
@@ -140,11 +146,16 @@ def _parse_vmsetup(vmsetup: str) -> dict[int, float]:
 
 
 def _plan_readings(meter: EcasMeter, rows: list, tz: tzinfo) -> None:
-    """Ablesungen eines physischen Zählers in Ereignisse übersetzen (siehe Moduldoku)."""
+    """Ablesungen eines physischen Zählers in Ereignisse übersetzen (s. Modul)."""
     parsed = [
-        (datetime.fromisoformat(date).replace(tzinfo=tz), float(value),
-         (comment or "").strip(), str(first) not in ("0", ""))
-        for date, value, comment, first in rows if value is not None
+        (
+            datetime.fromisoformat(date).replace(tzinfo=tz),
+            float(value),
+            (comment or "").strip(),
+            str(first) not in ("0", ""),
+        )
+        for date, value, comment, first in rows
+        if value is not None
     ]
     level: float | None = None  # zuletzt übernommener Stand
     for i, (ts, value, note, first) in enumerate(parsed):
@@ -157,18 +168,24 @@ def _plan_readings(meter: EcasMeter, rows: list, tz: tzinfo) -> None:
             previous_note = parsed[i - 1][2]
             if _REPLACE_WORDS.search(note) or _REPLACE_WORDS.search(previous_note):
                 meter.events.append(EcasEvent("new_meter", ts, value, note))
-                meter.issues.append(f"{_fmt(ts)}: Rückgang {level} → {value} laut "
-                                    "Kommentar als Zählerwechsel übernommen")
+                meter.issues.append(
+                    f"{_fmt(ts)}: Rückgang {level} → {value} laut "
+                    "Kommentar als Zählerwechsel übernommen"
+                )
             elif following is not None and following >= level:
-                meter.issues.append(f"{_fmt(ts)}: Wert {value} liegt unter {level}, "
-                                    f"Folgewert {following} wieder darüber → als Ausreißer "
-                                    "übersprungen")
+                meter.issues.append(
+                    f"{_fmt(ts)}: Wert {value} liegt unter {level}, "
+                    f"Folgewert {following} wieder darüber → als Ausreißer "
+                    "übersprungen"
+                )
                 continue  # Stand nicht übernehmen, level bleibt
             else:
                 meter.events.append(EcasEvent("new_meter", ts, value, note))
-                meter.issues.append(f"{_fmt(ts)}: Rückgang {level} → {value} ohne "
-                                    "Kennzeichnung, Folgewerte setzen fort → als Zählerwechsel "
-                                    "übernommen (bitte prüfen)")
+                meter.issues.append(
+                    f"{_fmt(ts)}: Rückgang {level} → {value} ohne "
+                    "Kennzeichnung, Folgewerte setzen fort → als Zählerwechsel "
+                    "übernommen (bitte prüfen)"
+                )
         else:
             meter.events.append(EcasEvent("reading", ts, value, note))
         level = value
@@ -187,7 +204,9 @@ def first_total(meter: EcasMeter) -> float:
     return meter.events[0].value if meter.events else 0.0
 
 
-def formula_for(meter: EcasMeter, by_id: dict[int, EcasMeter]) -> tuple[str, dict[int, str]]:
+def formula_for(
+    meter: EcasMeter, by_id: dict[int, EcasMeter]
+) -> tuple[str, dict[int, str]]:
     """Formel und Variablennamen (ecas_id -> Name) eines virtuellen Zählers.
 
     ECAS rechnet virtuelle Zähler als Summe faktor × *Verbrauch seit dem ersten
@@ -224,9 +243,14 @@ def summary(meters: list[EcasMeter]) -> list[dict]:
     by_id = {m.ecas_id: m for m in meters}
     out = []
     for m in meters:
-        item = {"name": m.name, "ecas_id": m.ecas_id,
-                "type": "virtual" if m.virtual else "physical",
-                "medium": m.medium, "unit": m.unit, "meter_number": m.meter_number}
+        item = {
+            "name": m.name,
+            "ecas_id": m.ecas_id,
+            "type": "virtual" if m.virtual else "physical",
+            "medium": m.medium,
+            "unit": m.unit,
+            "meter_number": m.meter_number,
+        }
         if m.virtual:
             item["formula"] = formula_for(m, by_id)[0]
         else:
@@ -247,7 +271,9 @@ def report_text(report: dict) -> str:
         if m["type"] == "virtual":
             lines.append(f"- **{m['name']}** (virtuell, {m['unit']}): `{m['formula']}`")
         else:
-            lines.append(f"- **{m['name']}** ({m['unit']}): {m.get('readings', 0)} Ablesungen, "
-                         f"{m.get('meter_changes', 0)} Zählerwechsel, {m.get('period', '')}")
+            lines.append(
+                f"- **{m['name']}** ({m['unit']}): {m.get('readings', 0)} Ablesungen, "
+                f"{m.get('meter_changes', 0)} Zählerwechsel, {m.get('period', '')}"
+            )
         lines += [f"  - ⚠ {note}" for note in m.get("notes", [])]
     return "\n".join(lines)

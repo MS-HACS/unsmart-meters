@@ -7,9 +7,9 @@ Funktionen min, max, abs, round. Es wird bewusst kein eval() genutzt.
 from __future__ import annotations
 
 import ast
+from collections.abc import Mapping
 import operator
 import re
-from collections.abc import Mapping
 
 _BINOPS = {
     ast.Add: operator.add,
@@ -38,7 +38,7 @@ def format_number(value: float) -> str:
 
 
 def variable_name(title: str) -> str:
-    """Formel-Variablenname aus einem Zählernamen, z. B. „Wasser (Haupt)“ -> wasser_haupt."""
+    """Variablenname aus einem Zählernamen: „Wasser (Haupt)“ -> wasser_haupt."""
     text = title.lower()
     for umlaut, repl in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
         text = text.replace(umlaut, repl)
@@ -50,8 +50,8 @@ def variable_name(title: str) -> str:
 def parse_variables(text: str) -> dict[str, str]:
     """Wandelt 'a=sensor.x' (je Zeile oder mit Komma getrennt) in ein Dict."""
     result: dict[str, str] = {}
-    for part in text.replace(",", "\n").splitlines():
-        part = part.strip()
+    for raw in text.replace(",", "\n").splitlines():
+        part = raw.strip()
         if not part:
             continue
         if "=" not in part:
@@ -77,6 +77,7 @@ def evaluate(formula: str, values: Mapping[str, float]) -> float:
 
 
 def _parse(formula: str) -> ast.Expression:
+    """Formel in einen Syntaxbaum zerlegen; Syntaxfehler als FormulaError."""
     try:
         return ast.parse(formula, mode="eval")
     except SyntaxError as err:
@@ -84,6 +85,12 @@ def _parse(formula: str) -> ast.Expression:
 
 
 def _eval(node: ast.AST, values: Mapping[str, float]) -> float:
+    """Syntaxbaum rekursiv auswerten.
+
+    Erlaubt sind nur Zahlen, Variablen, Grundrechenarten und die Funktionen
+    aus ``_FUNCS``. Alles andere (Attribute, Importe, fremde Funktionen, ...)
+    wird abgelehnt, damit eine Formel niemals beliebigen Python-Code ausführt.
+    """
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return node.value
     if isinstance(node, ast.Name):
