@@ -28,6 +28,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
@@ -177,18 +178,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             hass, managers[0], plan, rewire_virtual=call.data[ATTR_REWIRE_VIRTUAL],
             update_energy=call.data[ATTR_UPDATE_ENERGY], disable=call.data[ATTR_DISABLE])
 
-    # (Name, Funktion, Antwortverhalten)
-    services: list[tuple[str, Callable, SupportsResponse]] = [
-        (SERVICE_RECORD, record, SupportsResponse.NONE),
-        (SERVICE_DELETE, delete, SupportsResponse.NONE),
-        (SERVICE_IMPORT, import_readings, SupportsResponse.OPTIONAL),
-        (SERVICE_REPLACE, replace, SupportsResponse.NONE),
-        (SERVICE_IMPORT_ECAS, import_ecas, SupportsResponse.ONLY),
-        (SERVICE_MERGE, merge, SupportsResponse.ONLY),
+    # (Name, Funktion, Antwortverhalten, nur für Administratoren)
+    # Admin-only sind die Dienste, die über das Erfassen von Ablesungen
+    # hinausgehen: Der ECAS-Import liest Dateien aus dem Konfigurations-
+    # verzeichnis und legt Config-Einträge an; das Zusammenführen schreibt
+    # (nicht rückgängig machbar) Statistiken eines fremden Sensors, ändert
+    # das Energie-Dashboard und Formeln und deaktiviert den Zähler.
+    services: list[tuple[str, Callable, SupportsResponse, bool]] = [
+        (SERVICE_RECORD, record, SupportsResponse.NONE, False),
+        (SERVICE_DELETE, delete, SupportsResponse.NONE, False),
+        (SERVICE_IMPORT, import_readings, SupportsResponse.OPTIONAL, False),
+        (SERVICE_REPLACE, replace, SupportsResponse.NONE, False),
+        (SERVICE_IMPORT_ECAS, import_ecas, SupportsResponse.ONLY, True),
+        (SERVICE_MERGE, merge, SupportsResponse.ONLY, True),
     ]
-    for name, handler, response in services:
-        hass.services.async_register(DOMAIN, name, handler, SCHEMAS[name],
-                                     supports_response=response)
+    for name, handler, response, admin_only in services:
+        if admin_only:
+            async_register_admin_service(hass, DOMAIN, name, handler, SCHEMAS[name],
+                                         supports_response=response)
+        else:
+            hass.services.async_register(DOMAIN, name, handler, SCHEMAS[name],
+                                         supports_response=response)
     return True
 
 

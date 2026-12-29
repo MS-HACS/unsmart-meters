@@ -4,7 +4,7 @@
 
 Funktional orientiert sich die Integration an der Android-App ECAS; eine vorhandene ECAS-Datenbank lässt sich vollständig übernehmen.
 
-> Status: 0.6.2, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
+> Status: 0.6.3, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
 
 ---
 
@@ -257,10 +257,12 @@ Zähler, deren Name bereits existiert, werden übersprungen. Schlägt der Import
 | `unsmart_meters.delete_reading` | Ablesung mit exaktem Zeitpunkt löschen; bei einer Wechsel-Ablesung wird der ganze Wechsel entfernt |
 | `unsmart_meters.replace_meter` | Zählerwechsel erfassen (auch rückwirkend), optional neue Zählernummer |
 | `unsmart_meters.import_readings` | Ablesungen aus CSV-Text importieren; Spalten Datum/Stand/Notiz werden erkannt, ebenso deutsche Zahlen wie `1.234,5` |
-| `unsmart_meters.import_ecas` | ECAS-Datenbank importieren (mit Probelauf) |
-| `unsmart_meters.merge_into_smart` | manuellen Zähler mit einem Smart Meter zusammenführen (mit Probelauf) |
+| `unsmart_meters.import_ecas` | ECAS-Datenbank importieren (mit Probelauf) (nur Administratoren) |
+| `unsmart_meters.merge_into_smart` | manuellen Zähler mit einem Smart Meter zusammenführen (mit Probelauf) (nur Administratoren) |
 
 Alle Aktionen außer `import_ecas` erwarten als Ziel den Sensor *Zählerstand* eines physischen Zählers.
+
+`import_ecas` und `merge_into_smart` dürfen nur Administratoren aufrufen, weil sie Dateien lesen, Einträge anlegen bzw. fremde Statistiken und das Energie-Dashboard verändern.
 
 ## Entitäten
 
