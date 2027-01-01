@@ -9,14 +9,14 @@ The feature set follows the Android app ECAS; an existing ECAS database can be i
 ## Release notes
 
 ### 0.6.5
-- ECAS import: a meter whose readings fail to load is now removed again. Previously it stayed behind although the error said nothing was imported, and a second attempt skipped it as "existing".
+- ECAS import: a meter whose readings fail to load is now removed again. Previously it stayed behind although the error said nothing was imported, and a second attempt skipped it as "existing". Thanks to [@frenck](https://github.com/frenck) for spotting this.
 - README translated to English, release notes added.
 
 ### 0.6.4
 - Code quality: formatted with ruff, long functions split up, missing docstrings added. No functional changes.
 
 ### 0.6.3
-- The actions `import_ecas` and `merge_into_smart` are now admin-only (`async_register_admin_service`). Recording, deleting and importing readings stays available to all users.
+- The actions `import_ecas` and `merge_into_smart` are now admin-only (`async_register_admin_service`). Recording, deleting and importing readings stays available to all users. Thanks to [@frenck](https://github.com/frenck) for the review.
 
 ### 0.6.2
 - Manifest keys sorted as required by hassfest.
@@ -41,6 +41,7 @@ The feature set follows the Android app ECAS; an existing ECAS database can be i
 - [Entities](#entities)
 - [Data storage and backup](#data-storage-and-backup)
 - [Development](#development)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ---
@@ -338,6 +339,10 @@ ruff check .
 On GitHub the workflow `.github/workflows/validate.yml` additionally runs *hassfest* and the HACS validation on every push.
 
 Personal data such as real ECAS exports does not belong in the repository; `*.db` is excluded in `.gitignore`.
+
+## Acknowledgements
+
+Many thanks to [@frenck](https://github.com/frenck) for the careful review during the HACS submission, in particular the hints to restrict the powerful actions to administrators and to clean up reliably after a failed ECAS import.
 
 ## License
 
