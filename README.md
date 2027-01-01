@@ -1,142 +1,156 @@
 # Unsmart Meters
 
-**Manuell abgelesene Zähler für Home Assistant** – Wasseruhren, Gas-, Wärme-, Öl- und alte Ferraris-Stromzähler, also alles, was keine Schnittstelle hat. Unsmart Meters stellt sie gleichberechtigt neben die „smarten“ Zähler: mit Zählerstand-Sensoren, Verbrauchskennzahlen, Unterzählern, formelbasierten virtuellen Zählern und rückwirkendem Verlauf im Energie-Dashboard.
+**Manually read meters for Home Assistant** – water meters, gas, heat and oil meters, old Ferraris electricity meters: everything without an interface. Unsmart Meters puts them on equal footing with your "smart" meters: meter reading sensors, consumption figures, sub-meters, formula-based virtual meters and a retroactive history in the Energy dashboard.
 
-Funktional orientiert sich die Integration an der Android-App ECAS; eine vorhandene ECAS-Datenbank lässt sich vollständig übernehmen.
+The feature set follows the Android app ECAS; an existing ECAS database can be imported completely.
 
-> Status: 0.6.4, getestet mit Home Assistant 2026.12 (Docker). Benötigt mindestens Home Assistant 2024.11.
+> Requires Home Assistant 2024.11 or newer. Tested with Home Assistant 2026.12 (Docker).
+
+## Release notes
+
+### 0.6.5
+- ECAS import: a meter whose readings fail to load is now removed again. Previously it stayed behind although the error said nothing was imported, and a second attempt skipped it as "existing".
+- README translated to English, release notes added.
+
+### 0.6.4
+- Code quality: formatted with ruff, long functions split up, missing docstrings added. No functional changes.
+
+### 0.6.3
+- The actions `import_ecas` and `merge_into_smart` are now admin-only (`async_register_admin_service`). Recording, deleting and importing readings stays available to all users.
+
+### 0.6.2
+- Manifest keys sorted as required by hassfest.
+
+### 0.6.1
+- First public release: physical and virtual meters, hierarchy, meter replacement (also retroactive), ECAS import with dry run and file upload, merging a manual meter into a smart meter, long-term statistics for the Energy dashboard.
 
 ---
 
-## Inhalt
+## Contents
 
-- [Funktionen](#funktionen)
+- [Features](#features)
 - [Installation](#installation)
-- [Zähler anlegen](#zähler-anlegen)
-- [Ablesungen erfassen](#ablesungen-erfassen)
-- [Zählerwechsel](#zählerwechsel)
-- [Wechsel auf einen Smart Meter](#wechsel-auf-einen-smart-meter)
-- [Virtuelle Zähler und Unterzähler](#virtuelle-zähler-und-unterzähler)
-- [Energie-Dashboard](#energie-dashboard)
-- [Umstieg von ECAS](#umstieg-von-ecas)
-- [Aktionen (Dienste)](#aktionen-dienste)
-- [Entitäten](#entitäten)
-- [Datenhaltung und Backup](#datenhaltung-und-backup)
-- [Entwicklung](#entwicklung)
-- [Lizenz](#lizenz)
+- [Creating meters](#creating-meters)
+- [Recording readings](#recording-readings)
+- [Meter replacement](#meter-replacement)
+- [Switching to a smart meter](#switching-to-a-smart-meter)
+- [Virtual meters and sub-meters](#virtual-meters-and-sub-meters)
+- [Energy dashboard](#energy-dashboard)
+- [Migrating from ECAS](#migrating-from-ecas)
+- [Actions](#actions)
+- [Entities](#entities)
+- [Data storage and backup](#data-storage-and-backup)
+- [Development](#development)
+- [License](#license)
 
 ---
 
-## Funktionen
+## Features
 
-| Bereich | Umfang |
+| Area | Scope |
 |---|---|
-| Zählerarten | Wasser, Gas, Strom, Wärme, Heizöl, Sonstiges – Einheit frei wählbar (Standard je Medium) |
-| Stammdaten | Name, Zählernummer, Standort/Bereich, Nachkommastellen, übergeordneter Zähler |
-| Erfassung | Eingabefeld im Dashboard, Aktion (auch rückdatiert, mit Notiz), CSV-Import |
-| Plausibilität | Sinkende Stände werden abgewiesen (pro Zähler abschaltbar), auch beim Nachtragen zwischen zwei Ablesungen |
-| Zählerwechsel | im Dialog oder per Aktion, auch rückwirkend; der fortlaufende Gesamtstand und die Statistik laufen ohne Sprung weiter |
-| Virtuelle Zähler | Formel über beliebige numerische Entitäten, z. B. `haupt - garten`, `10.8515 * gas` – auch smarte Zähler sind als Quelle erlaubt |
-| Hierarchie | Unterzähler hängen in der Geräteansicht unter ihrem Hauptzähler |
-| Auswertung | Verbrauch seit vorheriger Ablesung, Tagesdurchschnitt gesamt / 30 / 365 Tage |
-| Verlauf | Rückwirkende Langzeitstatistik pro Zähler, direkt im Energie-Dashboard nutzbar |
-| Migration | Import einer ECAS-Datenbank inkl. Zählerwechseln und virtuellen Zählern, mit Probelauf |
-| Smart-Meter-Wechsel | manuellen Verlauf in einen später integrierten Smart Meter übernehmen, virtuelle Zähler und Energie-Dashboard umstellen, manuellen Zähler stilllegen |
+| Meter types | Water, gas, electricity, heat, heating oil, other – free choice of unit (default per medium) |
+| Master data | Name, meter number, location/area, decimals, parent meter |
+| Recording | Input field on the dashboard, action (also backdated, with note), CSV import |
+| Plausibility | Decreasing readings are rejected (can be disabled per meter), also when inserting between two existing readings |
+| Meter replacement | In the dialog or by action, also retroactive; the running total and the statistics continue without a jump |
+| Virtual meters | Formula over any numeric entities, e.g. `main - garden`, `10.8515 * gas` – smart meters are allowed as sources too |
+| Hierarchy | Sub-meters are shown below their main meter in the device view |
+| Evaluation | Consumption since the previous reading, daily average overall / 30 / 365 days |
+| History | Retroactive long-term statistics per meter, directly usable in the Energy dashboard |
+| Migration | Import of an ECAS database including meter replacements and virtual meters, with dry run |
+| Switch to smart meter | Transfer the manual history to a smart meter added later, rewire virtual meters and the Energy dashboard, disable the manual meter |
 
 ## Installation
 
-### Über HACS
+### Via HACS
 
-1. HACS → Integrationen → Menü (⋮) → **Benutzerdefinierte Repositories**
-2. URL `https://github.com/MS-HACS/unsmart-meters` eintragen, Typ **Integration**
-3. „Unsmart Meters“ installieren und Home Assistant neu starten
+Search for **Unsmart Meters** in HACS, install it and restart Home Assistant.
 
-### Manuell (z. B. Docker)
+### Manually (e.g. Docker)
 
-Den Ordner `custom_components/unsmart_meters` in das Verzeichnis `custom_components/` der Home-Assistant-Konfiguration kopieren und Home Assistant neu starten:
+Copy the folder `custom_components/unsmart_meters` into the `custom_components/` directory of your Home Assistant configuration and restart Home Assistant:
 
 ```bash
-cp -r custom_components/unsmart_meters /pfad/zur/ha-config/custom_components/
+cp -r custom_components/unsmart_meters /path/to/ha-config/custom_components/
 docker restart homeassistant
 ```
 
-## Zähler anlegen
+## Creating meters
 
-**Einstellungen → Geräte & Dienste → Integration hinzufügen → Unsmart Meters**. Pro Zähler wird ein eigener Eintrag (ein Gerät) angelegt. Zur Auswahl stehen:
+**Settings → Devices & services → Add integration → Unsmart Meters**. Each meter gets its own entry (one device). You can choose:
 
-- **Physischer Zähler** – wird manuell abgelesen
-- **Virtueller Zähler** – wird per Formel aus anderen Zählern berechnet
-- **Aus ECAS-Datenbank importieren** – siehe [Umstieg von ECAS](#umstieg-von-ecas)
+- **Physical meter (manual readings)** – read manually
+- **Virtual meter (formula)** – calculated from other meters
+- **Import from ECAS database** – see [Migrating from ECAS](#migrating-from-ecas)
 
-Ein optionaler Anfangsstand wird beim Anlegen als erste Ablesung gespeichert.
+An optional initial reading is stored as the first reading.
 
-### Zähler bearbeiten: Hierarchie und Formeln
+### Editing a meter: hierarchy and formulas
 
-Jeder Zähler ist ein eigener Eintrag der Integration. Bearbeitet wird er hier:
+**Settings → Devices & services → Unsmart Meters → cog (or ⋮ → "Configure") on the meter**
 
-**Einstellungen → Geräte & Dienste → Unsmart Meters → Zahnrad (bzw. ⋮ → „Konfigurieren“) am gewünschten Zähler**
+- **Physical meter:** name, medium, unit, meter number, location and **parent meter** (hierarchy)
+- **Virtual meter:** additionally **variables** and **formula**. The dialog lists all existing meters as ready-to-copy lines such as `water_main=sensor.water_main`
 
-- **Physischer Zähler:** Name, Medium, Einheit, Zählernummer, Standort und **übergeordneter Zähler** (Hierarchie)
-- **Virtueller Zähler:** zusätzlich **Variablen** und **Formel**. Der Dialog listet alle vorhandenen Zähler als kopierfertige Zeilen der Form `wasser_haupt=sensor.wasser_haupt` auf
+Only the meter type (physical/virtual) cannot be changed later. The hierarchy is visible
+- on the device page of the sub-meter as "connected via <main meter>",
+- in the attributes `parent` and `sub_meters` of the meter reading sensor.
 
-Nur die Zählerart (physisch/virtuell) lässt sich nachträglich nicht ändern. Die Hierarchie ist sichtbar
-- auf der Geräteseite des Unterzählers als „verbunden über <Hauptzähler>“,
-- in den Attributen `parent` und `sub_meters` des Sensors *Zählerstand*.
+## Recording readings
 
-## Ablesungen erfassen
+**On the dashboard:** every physical meter has an input field *New reading*. It shows the last reading; a new value is stored with the current time.
 
-**Im Dashboard:** Jeder physische Zähler hat ein Eingabefeld *Neue Ablesung*. Es zeigt den zuletzt abgelesenen Wert; ein neuer Wert wird mit dem aktuellen Zeitpunkt gespeichert.
-
-**Per Aktion** – etwa aus einem Skript oder einer Automation, auch rückdatiert:
+**By action** – e.g. from a script or automation, also backdated:
 
 ```yaml
 action: unsmart_meters.record_reading
 data:
-  entity_id: sensor.wasser_haupt
+  entity_id: sensor.water_main
   value: 1234.567
-  timestamp: "2026-12-01 08:00:00"   # optional, ohne Angabe: jetzt
-  note: Jahresablesung Versorger      # optional
+  timestamp: "2026-12-01 08:00:00"   # optional, default: now
+  note: Annual reading utility        # optional
 ```
 
-Zeitangaben ohne Zeitzone gelten in der Zeitzone von Home Assistant.
+Times without a time zone are interpreted in Home Assistant's time zone.
 
-Kleinere Werte als die vorherige Ablesung werden abgewiesen – auch im Eingabefeld. Ein Zählerwechsel wird deshalb nie „aus Versehen“ erkannt, sondern immer ausdrücklich erfasst (siehe nächster Abschnitt).
+Values lower than the previous reading are rejected – in the input field as well. A meter replacement is therefore never detected "by accident" but always recorded explicitly (see next section).
 
-## Zählerwechsel
+## Meter replacement
 
-### Im Dialog
+### In the dialog
 
-**Einstellungen → Geräte & Dienste → Unsmart Meters → Zahnrad am Zähler → „Zählerwechsel erfassen“**
+**Settings → Devices & services → Unsmart Meters → cog on the meter → "Record meter replacement"**
 
-| Feld | Inhalt |
+| Field | Content |
 |---|---|
-| Zeitpunkt des Wechsels | vorbelegt mit „jetzt“; darf in der Vergangenheit liegen, nicht in der Zukunft |
-| Endstand alter Zähler | vorbelegt mit der letzten Ablesung |
-| Anfangsstand neuer Zähler | meist 0 |
-| Zählernummer neuer Zähler | ersetzt die Zählernummer in den Stammdaten |
-| Notiz | z. B. „Turnuswechsel Stadtwerke“ |
+| Time of replacement | Pre-filled with "now"; may lie in the past, not in the future |
+| Final reading old meter | Pre-filled with the last reading |
+| Initial reading new meter | Usually 0 |
+| Meter number new meter | Replaces the meter number in the master data |
+| Note | e.g. "Scheduled replacement by utility" |
 
-Der Dialog zeigt die letzte Ablesung zur Orientierung an.
+The dialog shows the last reading for orientation.
 
-### Was dabei passiert
+### What happens
 
-- Es werden zwei Ablesungen gespeichert: Endstand alt zum Wechselzeitpunkt und Anfangsstand neu eine Sekunde später.
-- Der Sensor *Zählerstand* läuft ohne Sprung weiter, ebenso die Statistik im Energie-Dashboard und alle virtuellen Zähler, die diesen Zähler verwenden.
-- Danach trägst du einfach ab, was auf dem neuen Zähler steht. Das Eingabefeld *Neue Ablesung* zeigt den Rohwert des neuen Zählers.
+- Two readings are stored: the final reading of the old meter at the time of replacement and the initial reading of the new meter one second later.
+- The meter reading sensor continues without a jump, as do the statistics in the Energy dashboard and all virtual meters using this meter.
+- Afterwards simply enter what the new meter shows. The *New reading* field shows the raw value of the new meter.
 
-### Rückwirkend nachtragen
+### Recording retroactively
 
-Liegt der Wechselzeitpunkt vor bereits erfassten Ablesungen, werden **alle Ablesungen nach dem Wechselzeitpunkt dem neuen Zähler zugeordnet**. Home Assistant meldet in einer Benachrichtigung, wie viele Ablesungen das betraf.
+If the time of replacement lies before readings that were already recorded, **all readings after that time are assigned to the new meter**. Home Assistant reports in a notification how many readings were affected.
 
-Passt das Ergebnis nicht zusammen – etwa weil der Endstand alt kleiner ist als eine frühere Ablesung oder eine spätere Ablesung noch eindeutig zum alten Zähler gehört –, wird nichts geändert und der Dialog nennt die widersprüchlichen Werte.
+If the result is inconsistent – e.g. the old final reading is lower than an earlier reading, or a later reading clearly still belongs to the old meter – nothing is changed and the dialog names the conflicting values.
 
-Beispiel: Wechsel am 01.11. vergessen, Ablesung am 26.11. mit dem Wert des neuen Zählers. Wechsel zum 01.11. mit Endstand alt und Anfangsstand neu erfassen – die Ablesung vom 26.11. wird automatisch als Wert des neuen Zählers gewertet.
+Example: replacement on 1 November forgotten, reading on 26 November with the value of the new meter. Record the replacement on 1 November with the old final and new initial reading – the reading of 26 November is automatically treated as a value of the new meter.
 
-### Wechsel rückgängig machen
+### Undoing a replacement
 
-Mit der Aktion `unsmart_meters.delete_reading` und dem Zeitpunkt einer der beiden Wechsel-Ablesungen wird der ganze Wechsel entfernt; spätere Ablesungen gehören dann wieder zum alten Zähler. Das ist nur möglich, wenn die Reihe danach stimmig bleibt.
+Calling `unsmart_meters.delete_reading` with the time of one of the two replacement readings removes the whole replacement; later readings belong to the old meter again. This is only possible if the series stays consistent afterwards.
 
-### Per Aktion
+### By action
 
 ```yaml
 action: unsmart_meters.replace_meter
@@ -144,172 +158,176 @@ data:
   entity_id: sensor.gas
   old_final_reading: 10234.5
   new_initial_reading: 0.0
-  timestamp: "2026-11-01 10:00:00"   # optional, ohne Angabe: jetzt
+  timestamp: "2026-11-01 10:00:00"   # optional, default: now
   new_meter_number: "5155652"        # optional
-  note: Turnuswechsel                 # optional
+  note: Scheduled replacement        # optional
 ```
 
-## Wechsel auf einen Smart Meter
+## Switching to a smart meter
 
-Wird ein bisher manuell abgelesener Zähler später smart – etwa durch einen optischen Lesekopf oder einen neuen Zähler mit Schnittstelle –, lassen sich beide zusammenführen. Danach hat die Smart-Meter-Entität den **kompletten Verlauf**, und der manuelle Zähler wird stillgelegt.
+If a manually read meter becomes smart later – e.g. through an optical reading head or a new meter with an interface – both can be merged. Afterwards the smart meter entity has the **complete history** and the manual meter is retired.
 
-### Ablauf
+### Procedure
 
-**Einstellungen → Geräte & Dienste → Unsmart Meters → Zahnrad am manuellen Zähler → „Mit Smart Meter zusammenführen“**
+**Settings → Devices & services → Unsmart Meters → cog on the manual meter → "Merge into smart meter"**
 
-1. Den Zählerstand-Sensor des Smart Meters wählen und festlegen, was zusätzlich passieren soll:
-   - **Virtuelle Zähler umstellen:** Sie rechnen künftig mit dem Smart Meter. Die Formel wird so angepasst, dass die Werte ohne Sprung weiterlaufen, z. B. `haupt` → `(haupt / 1000 + 1854.2975)`
-   - **Energie-Dashboard umstellen:** Die Statistik des manuellen Zählers wird überall durch die des Smart Meters ersetzt
-   - **Manuellen Zähler danach deaktivieren:** Die Ablesungen bleiben gespeichert, der Zähler lässt sich jederzeit wieder aktivieren
-2. Die Vorschau zeigt Übergabezeitpunkt, Anzahl der nachgetragenen Werte, Einheitenumrechnung, betroffene virtuelle Zähler und Dashboard-Verweise.
-3. Mit **Absenden** ausführen.
+1. Select the smart meter's reading sensor and choose what else should happen:
+   - **Rewire virtual meters:** they calculate with the smart meter from now on. The formula is adjusted so that the values continue without a jump, e.g. `main` → `(main / 1000 + 1854.2975)`
+   - **Update Energy dashboard:** the statistics of the manual meter are replaced by those of the smart meter everywhere
+   - **Disable manual meter afterwards:** the readings stay stored, the meter can be re-enabled at any time
+2. The preview shows the cut-over time, the number of values to be added, unit conversion, affected virtual meters and dashboard references.
+3. Run it with **Submit**.
 
-**Vorher ein Backup von Home Assistant erstellen.** Nachgetragene Statistikwerte lassen sich nicht einzeln zurücknehmen.
+**Create a Home Assistant backup first.** Added statistics values cannot be removed individually.
 
-### Was genau passiert
+### What exactly happens
 
-- **Übergabezeitpunkt** ist die erste Stunde, die der Smart Meter selbst aufgezeichnet hat.
-- Alle manuellen Ablesungen **davor** werden als Langzeitstatistik der Smart-Meter-Entität nachgetragen, ein Wert pro Tag. Die Summe wird so berechnet, dass sie am Übergabezeitpunkt nahtlos in die Werte des Smart Meters übergeht; der Stand enthält die echten historischen Zählerstände.
-- **Vorhandene Smart-Meter-Werte werden nie verändert.** Manuelle Ablesungen nach dem Übergabezeitpunkt werden ignoriert.
-- Einheiten werden umgerechnet: m³ ↔ L sowie Wh ↔ kWh ↔ MWh.
-- Die Zusammenführung wird am manuellen Zähler vermerkt (Attribut `merged_into`). Ein zweiter Durchlauf wird abgelehnt, weil er den nachgetragenen Verlauf für echte Smart-Meter-Daten halten würde.
+- The **cut-over time** is the first hour recorded by the smart meter itself.
+- All manual readings **before** it are added as long-term statistics of the smart meter entity, one value per day. The sum is calculated so that it joins the smart meter's values seamlessly at the cut-over time; the state contains the real historic meter readings.
+- **Existing smart meter values are never changed.** Manual readings after the cut-over time are ignored.
+- Units are converted: m³ ↔ L and Wh ↔ kWh ↔ MWh.
+- The merge is noted on the manual meter (attribute `merged_into`). A second run is refused because it would treat the added history as real smart meter data.
 
-### Voraussetzungen und Grenzen
+### Requirements and limits
 
-- Der Smart-Meter-Sensor braucht eine `state_class` (`total` oder `total_increasing`) und muss mindestens eine volle Stunde aufgezeichnet haben.
-- Verbrauch zwischen der letzten manuellen Ablesung und dem Start des Smart Meters ist unbekannt und fehlt im Verlauf; die Vorschau warnt, wenn das mehr als einen Tag ist. Am besten kurz vor dem Einbau des Smart Meters noch einmal manuell ablesen.
-- Der rückwirkende Verlauf **umgestellter virtueller Zähler** bleibt bis zum Umstellungszeitpunkt erhalten, wird danach aber nicht mehr fortgeschrieben, weil der Smart Meter keine Unsmart-Meters-Ablesungen liefert. Ab dann zeichnet Home Assistant die Statistik des virtuellen Sensors selbst auf.
+- The smart meter sensor needs a `state_class` (`total` or `total_increasing`) and must have recorded at least one full hour.
+- Consumption between the last manual reading and the start of the smart meter is unknown and missing in the history; the preview warns if this gap is longer than one day. Ideally take one more manual reading shortly before installing the smart meter.
+- The retroactive history of **rewired virtual meters** is kept up to the time of rewiring but not continued afterwards, because the smart meter delivers no Unsmart Meters readings. From then on Home Assistant records the statistics of the virtual sensor itself.
 
-### Per Aktion
+### By action (admins only)
 
 ```yaml
 action: unsmart_meters.merge_into_smart
 data:
-  entity_id: sensor.wasser_haupt          # manueller Zähler
-  smart_entity_id: sensor.wasserzaehler   # Smart Meter
-  dry_run: true                           # nur Vorschau; false = ausführen
+  entity_id: sensor.water_main          # manual meter
+  smart_entity_id: sensor.water_meter   # smart meter
+  dry_run: true                         # preview only; false = execute
   rewire_virtual: true
   update_energy: true
   disable: true
 ```
 
-## Virtuelle Zähler und Unterzähler
+## Virtual meters and sub-meters
 
-Ein virtueller Zähler besteht aus **Variablen** (je Zeile `name=entity_id`) und einer **Formel**:
-
-```
-haupt=sensor.wasser_haupt
-garten=sensor.wasser_garten
-```
-Formel: `haupt - garten`
-
-Erlaubt sind Zahlen, `+ - * / ** %`, Klammern sowie `min`, `max`, `abs`, `round`. Die Formel wird sicher ausgewertet, es wird kein Python-Code ausgeführt. Ist eine Quelle nicht verfügbar, wird auch der virtuelle Zähler als nicht verfügbar gemeldet; der Grund steht im Attribut `error`.
-
-Für **Unterzähler** beim Anlegen den *übergeordneten Zähler* auswählen. Typische Struktur:
+A virtual meter consists of **variables** (one `name=entity_id` per line) and a **formula**:
 
 ```
-Wasser Haupt (physisch)
-├── Wasser Garten (physisch, Unterzähler)
-└── Wasser Haus = haupt - garten (virtuell)
+main=sensor.water_main
+garden=sensor.water_garden
+```
+Formula: `main - garden`
+
+Allowed are numbers, `+ - * / ** %`, parentheses and `min`, `max`, `abs`, `round`. The formula is evaluated safely, no Python code is executed. If a source is unavailable, the virtual meter is reported as unavailable too; the reason is in the attribute `error`.
+
+For **sub-meters**, select the *parent meter* when creating them. Typical structure:
+
+```
+Water main (physical)
+├── Water garden (physical, sub-meter)
+└── Water house = main - garden (virtual)
 ```
 
-## Energie-Dashboard
+## Energy dashboard
 
-Jeder Zähler erzeugt zusätzlich eine Langzeitstatistik **„<Name> (Ablesungen)“** (ID `unsmart_meters:<entry_id>`). Sie enthält den gesamten Verlauf, auch nachgetragene und importierte Ablesungen. Der Verbrauch zwischen zwei Ablesungen wird linear auf die Tage verteilt; pro Tag wird ein Wert geschrieben.
+Every meter additionally creates a long-term statistic **"<name> (readings)"** (ID `unsmart_meters:<entry_id>`). It contains the entire history, including backdated and imported readings. Consumption between two readings is distributed linearly over the days; one value per day is written.
 
-Im Energie-Dashboard (*Einstellungen → Dashboards → Energie*) bei Wasser, Gas oder Strom genau diese Statistik auswählen – nicht den Sensor *Zählerstand*, denn dessen Statistik beginnt erst mit der Installation.
+In the Energy dashboard (*Settings → Dashboards → Energy*) select exactly this statistic for water, gas or electricity – not the meter reading sensor, whose statistics only start with the installation.
 
-Virtuelle Zähler bekommen ebenfalls einen rückwirkenden Verlauf, sofern alle ihre Variablen auf Unsmart-Meters-Zähler zeigen.
+Virtual meters get a retroactive history as well, provided all their variables point to Unsmart Meters meters.
 
-## Umstieg von ECAS
+## Migrating from ECAS
 
-1. In ECAS die Datenbank exportieren (`*.db`).
-2. **Integration hinzufügen → Unsmart Meters → Aus ECAS-Datenbank importieren**.
-3. Datei direkt im Dialog hochladen. Alternativ die Datei in das Konfigurationsverzeichnis kopieren und dort den Dateinamen angeben. Hochgeladene Dateien löscht Home Assistant nach dem Einlesen automatisch.
-4. Der Probelauf zeigt alle Zähler mit Ablesungen, Zählerwechseln, Formeln und Auffälligkeiten. Mit **Absenden** wird importiert.
+1. Export the database in ECAS (`*.db`).
+2. **Add integration → Unsmart Meters → Import from ECAS database**.
+3. Upload the file directly in the dialog. Alternatively copy it into the configuration directory and enter the file name there. Home Assistant deletes uploaded files automatically after reading.
+4. The dry run shows all meters with readings, replacements, formulas and anomalies. **Submit** imports them.
 
-Alternativ als Aktion (sobald mindestens ein Zähler existiert):
+Alternatively as an action (admins only, once at least one meter exists):
 
 ```yaml
 action: unsmart_meters.import_ecas
 data:
   path: ecas-export.db
-  dry_run: true   # nur Bericht; false = importieren
+  dry_run: true   # report only; false = import
 ```
 
-So wird übersetzt:
+How ECAS data is translated:
 
 | ECAS | Unsmart Meters |
 |---|---|
-| Zähler ohne `vmsetup` | physischer Zähler; Zählernummer aus dem Kommentar (`"2 - 347125"` → `347125`) |
-| Ablesung mit `first = 1` | Zählerwechsel, Gesamtstand läuft weiter |
-| sinkender Stand ohne Kennzeichnung | Kommentar nennt Zählerwechsel/Einbau/Ausbau → Zählerwechsel; Folgewert wieder auf altem Niveau → Ausreißer, wird übersprungen; sonst → Zählerwechsel, im Bericht **zur Prüfung markiert** |
-| virtueller Zähler (`vmsetup` = `id\|faktor\|…`) | Formel mit denselben Faktoren. ECAS rechnet mit dem Verbrauch seit der ersten Ablesung; die Formel enthält deshalb eine Konstante, damit die Werte identisch bleiben |
-| Kosten, Tarife, Farben | werden nicht übernommen |
+| Meter without `vmsetup` | Physical meter; meter number taken from the comment (`"2 - 347125"` → `347125`) |
+| Reading with `first = 1` | Meter replacement, running total continues |
+| Decreasing reading without marker | Comment mentions replacement/installation/removal → meter replacement; next value back at the old level → outlier, skipped; otherwise → meter replacement, **flagged for review** in the report |
+| Virtual meter (`vmsetup` = `id\|factor\|…`) | Formula with the same factors. ECAS calculates with the consumption since the first reading; the formula therefore contains a constant so the values stay identical |
+| Costs, tariffs, colours | Not imported |
 
-Zähler, deren Name bereits existiert, werden übersprungen. Schlägt der Import fehl, werden alle bereits angelegten Zähler wieder entfernt – es bleibt kein halber Import zurück.
+Meters whose name already exists are skipped. If the import fails, all meters created so far are removed again – no partial import is left behind.
 
-## Aktionen (Dienste)
+## Actions
 
-| Aktion | Zweck |
+| Action | Purpose |
 |---|---|
-| `unsmart_meters.record_reading` | Ablesung erfassen (optional rückdatiert, mit Notiz) |
-| `unsmart_meters.delete_reading` | Ablesung mit exaktem Zeitpunkt löschen; bei einer Wechsel-Ablesung wird der ganze Wechsel entfernt |
-| `unsmart_meters.replace_meter` | Zählerwechsel erfassen (auch rückwirkend), optional neue Zählernummer |
-| `unsmart_meters.import_readings` | Ablesungen aus CSV-Text importieren; Spalten Datum/Stand/Notiz werden erkannt, ebenso deutsche Zahlen wie `1.234,5` |
-| `unsmart_meters.import_ecas` | ECAS-Datenbank importieren (mit Probelauf) (nur Administratoren) |
-| `unsmart_meters.merge_into_smart` | manuellen Zähler mit einem Smart Meter zusammenführen (mit Probelauf) (nur Administratoren) |
+| `unsmart_meters.record_reading` | Record a reading (optionally backdated, with note) |
+| `unsmart_meters.delete_reading` | Delete the reading at an exact time; for a replacement reading the whole replacement is removed |
+| `unsmart_meters.replace_meter` | Record a meter replacement (also retroactive), optionally with a new meter number |
+| `unsmart_meters.import_readings` | Import readings from CSV text; date/reading/note columns are detected, as are German numbers like `1.234,5` |
+| `unsmart_meters.import_ecas` | Import an ECAS database (with dry run) – **admins only** |
+| `unsmart_meters.merge_into_smart` | Merge a manual meter into a smart meter (with dry run) – **admins only** |
 
-Alle Aktionen außer `import_ecas` erwarten als Ziel den Sensor *Zählerstand* eines physischen Zählers.
+All actions except `import_ecas` target the meter reading sensor of a physical meter.
 
-`import_ecas` und `merge_into_smart` dürfen nur Administratoren aufrufen, weil sie Dateien lesen, Einträge anlegen bzw. fremde Statistiken und das Energie-Dashboard verändern.
+`import_ecas` and `merge_into_smart` are restricted to administrators because they read files, create config entries, or change another integration's statistics and the Energy dashboard.
 
-## Entitäten
+## Entities
 
-Pro physischem Zähler:
+Per physical meter:
 
-| Entität | Beschreibung |
+| Entity | Description |
 |---|---|
-| `sensor.<name>` | Zählerstand (fortlaufend, `total_increasing`); Attribute u. a. Zählernummer, Rohwert, letzte Notiz, letzte 10 Ablesungen |
-| `sensor.<name>_last_reading` | Zeitpunkt der letzten Ablesung |
-| `sensor.<name>_consumption_since_previous_reading` | Verbrauch zwischen den letzten beiden Ablesungen |
-| `sensor.<name>_daily_average_*` | Tagesdurchschnitt gesamt / 30 / 365 Tage (Diagnose) |
-| `number.<name>_new_reading` | Eingabefeld für eine neue Ablesung |
+| `sensor.<name>` | Meter reading (running total, `total_increasing`); attributes include meter number, raw value, last note, last 10 readings |
+| `sensor.<name>_last_reading` | Time of the last reading |
+| `sensor.<name>_consumption_since_previous_reading` | Consumption between the last two readings |
+| `sensor.<name>_daily_average_*` | Daily average overall / 30 / 365 days (diagnostic) |
+| `number.<name>_new_reading` | Input field for a new reading |
 
-Pro virtuellem Zähler: `sensor.<name>` mit den Attributen `formula`, `variables`, `parent` und `error`.
+Per virtual meter: `sensor.<name>` with the attributes `formula`, `variables`, `parent` and `error`.
 
-Das Icon der Integration liegt in `custom_components/unsmart_meters/brand/` und wird ab Home Assistant 2026.3 automatisch angezeigt. Das HACS-Panel zeigt Icons eigener Integrationen derzeit unter Umständen noch nicht an; das liegt an HACS, nicht an der Integration.
+Entity IDs are derived from the names in your Home Assistant language, so they may differ from the examples above.
 
-## Datenhaltung und Backup
+The integration icon lives in `custom_components/unsmart_meters/brand/` and is shown automatically from Home Assistant 2026.3 on. The HACS panel may not yet show icons of custom integrations; this is a HACS limitation, not one of the integration.
 
-Ablesungen liegen in `.storage/unsmart_meters.<entry_id>` im Konfigurationsverzeichnis und sind damit in jedem Home-Assistant-Backup enthalten. Beim Löschen eines Zählers werden seine Ablesungen und seine Langzeitstatistik mit entfernt.
+## Data storage and backup
 
-## Entwicklung
+Readings are stored in `.storage/unsmart_meters.<entry_id>` in the configuration directory and are therefore part of every Home Assistant backup. Deleting a meter also removes its readings and its long-term statistics.
+
+## Development
 
 ```
 custom_components/unsmart_meters/
-├── readings.py      Ablesungen, Zählerwechsel, Interpolation (ohne HA testbar)
-├── formula.py       sicherer Formel-Auswerter (ohne HA testbar)
-├── csv_import.py    CSV-Parser (ohne HA testbar)
-├── ecas_import.py   ECAS-Datenbank lesen (reine Logik, ohne HA)
-├── ecas_setup.py    ECAS-Import in Home Assistant anlegen
-├── manager.py       Speicher und Logik je Zähler
-├── statistics.py    Langzeitstatistik für das Energie-Dashboard
-├── merge.py         Zusammenführen mit einem Smart Meter
+├── readings.py      readings, meter replacement, interpolation (testable without HA)
+├── formula.py       safe formula evaluator (testable without HA)
+├── csv_import.py    CSV parser (testable without HA)
+├── ecas_import.py   reading the ECAS database (pure logic, without HA)
+├── ecas_setup.py    creating the imported meters in Home Assistant
+├── manager.py       storage and logic per meter
+├── statistics.py    long-term statistics for the Energy dashboard
+├── merge.py         merging into a smart meter
 ├── sensor.py / number.py / entity.py
-├── config_flow.py   Einrichtungs- und Optionsdialog
+├── config_flow.py   setup and options dialogs
 └── translations/    de, en
-tests/               pytest, nur synthetische Testdaten
+tests/               pytest, synthetic test data only
 ```
 
-Tests ausführen:
+Source code comments are in German.
+
+Run the tests:
 
 ```bash
 pip install pytest
 pytest tests
 ```
 
-Formatierung und Stilprüfung mit [ruff](https://docs.astral.sh/ruff/) (Einstellungen in `pyproject.toml`, angelehnt an Home Assistant Core: 88 Zeichen je Zeile, Docstrings, begrenzte Komplexität):
+Formatting and linting with [ruff](https://docs.astral.sh/ruff/) (settings in `pyproject.toml`, following Home Assistant Core: 88 characters per line, docstrings, limited complexity):
 
 ```bash
 pip install ruff
@@ -317,10 +335,10 @@ ruff format .
 ruff check .
 ```
 
-Auf GitHub prüft der Workflow `.github/workflows/validate.yml` bei jedem Push zusätzlich mit *hassfest* und der HACS-Validierung.
+On GitHub the workflow `.github/workflows/validate.yml` additionally runs *hassfest* and the HACS validation on every push.
 
-Persönliche Daten, etwa echte ECAS-Exporte, gehören nicht ins Repository; `*.db` ist in `.gitignore` ausgeschlossen.
+Personal data such as real ECAS exports does not belong in the repository; `*.db` is excluded in `.gitignore`.
 
-## Lizenz
+## License
 
-MIT – siehe [LICENSE](LICENSE).
+MIT – see [LICENSE](LICENSE).

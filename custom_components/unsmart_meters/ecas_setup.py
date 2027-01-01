@@ -137,8 +137,7 @@ async def _async_create_meters(
             report["skipped_existing"].append(meter.name)
             entry_id = entry.entry_id
         else:
-            entry_id = await _async_create_physical(hass, meter)
-            created.append(entry_id)
+            entry_id = await _async_create_physical(hass, meter, created)
         if entity_id := _reading_sensor(hass, entry_id):
             sensor_of[meter.ecas_id] = entity_id
 
@@ -147,11 +146,19 @@ async def _async_create_meters(
         if meter.name.lower() in existing:
             report["skipped_existing"].append(meter.name)
             continue
-        created.append(await _async_create_virtual(hass, meter, by_id, sensor_of))
+        await _async_create_virtual(hass, meter, by_id, sensor_of, created)
 
 
-async def _async_create_physical(hass: HomeAssistant, meter: EcasMeter) -> str:
-    """Physischen Zähler anlegen und seine Ablesungen übernehmen; liefert entry_id."""
+async def _async_create_physical(
+    hass: HomeAssistant, meter: EcasMeter, created: list[str]
+) -> str:
+    """Physischen Zähler anlegen und seine Ablesungen übernehmen; liefert entry_id.
+
+    Die entry_id landet sofort nach dem Anlegen in ``created``. Scheitern danach
+    das Laden oder die Ablesungen, entfernt der Aufrufer den Eintrag wieder;
+    sonst bliebe ein halber Zähler zurück, den ein zweiter Versuch als
+    „vorhanden“ überspringen würde.
+    """
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": SOURCE_IMPORT},
@@ -168,6 +175,7 @@ async def _async_create_physical(hass: HomeAssistant, meter: EcasMeter) -> str:
         },
     )
     entry = result["result"]
+    created.append(entry.entry_id)
     # Das Anlegen richtet den Eintrag sofort ein; erst dann gibt es runtime_data
     if entry.state is not ConfigEntryState.LOADED:
         raise RuntimeError(f"Zähler {meter.name} konnte nicht geladen werden")
@@ -188,7 +196,8 @@ async def _async_create_virtual(
     meter: EcasMeter,
     by_id: dict[int, EcasMeter],
     sensor_of: dict[int, str],
-) -> str:
+    created: list[str],
+) -> None:
     """Virtuellen Zähler mit Formel auf die physischen Sensoren anlegen."""
     formula, names = formula_for(meter, by_id)
     # Eine Zeile "variable=entity_id" je verwendetem physischen Zähler
@@ -211,4 +220,4 @@ async def _async_create_virtual(
             CONF_DECIMALS: DEFAULT_DECIMALS,
         },
     )
-    return result["result"].entry_id
+    created.append(result["result"].entry_id)
